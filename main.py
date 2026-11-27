@@ -1,5 +1,4 @@
 import os
-import re
 import json
 import time
 import logging
@@ -99,7 +98,7 @@ MOMENTUM_THRESHOLDS = {
     "2H": (24, 0.80)
 }
 
-MIN_MOMENTUM_CONSECUTIVE_BARS = 3  
+MIN_MOMENTUM_CONSECUTIVE_BARS = 3
 MIN_MOMENTUM_BODY_RATIO = 0.40
 MIN_MOMENTUM_VOLUME_RATIO = 1.10
 MAX_MOMENTUM_EXTENSION = 3.5
@@ -143,13 +142,13 @@ BLOCKED_BASES = set(
 BLOCKED_SYMBOLS = {base + "USDT" for base in BLOCKED_BASES}
 
 BLOCKED_TERMS = (
-    "tokenized stock", "tokenised stock", "stock token", "equity token", 
-    "share token", "stock", "equity", "shares", "etf", "leveraged", 
+    "tokenized stock", "tokenised stock", "stock token", "equity token",
+    "share token", "stock", "equity", "shares", "etf", "leveraged",
     "inverse etf", "exchange traded fund", "ultra long", "ultra short", "commodity", "forex"
 )
 
 BLOCKED_SUFFIXES = (
-    "3LUSDT", "3SUSDT", "5LUSDT", "5SUSDT", "2LUSDT", "2SUSDT", 
+    "3LUSDT", "3SUSDT", "5LUSDT", "5SUSDT", "2LUSDT", "2SUSDT",
     "BULLUSDT", "BEARUSDT", "UPUSDT", "DOWNUSDT"
 )
 
@@ -228,20 +227,42 @@ def get_contracts_tickers():
     return contracts, tickers
 
 
-def get_funding_rates():
+def get_funding_rates(tickers=None, symbols=None):
     """
-    Feature #2: Fetches live funding rates from Bitget to gauge market sentiment.
-    Positive funding = Longs paying shorts (crowd is heavily long).
-    Negative funding = Shorts paying longs (crowd is heavily short).
+    Feature #2: Extracts live funding rates from Bitget tickers (with optional
+    per-symbol fallback to /api/v2/mix/market/current-fund-rate).
     """
     funding_map = {}
     try:
-        data = api_get("/api/v2/mix/market/funding-time", {"productType": PRODUCT_TYPE})
-        if isinstance(data, list):
-            for item in data:
+        ticker_rows = tickers
+        if ticker_rows is None:
+            ticker_rows = api_get("/api/v2/mix/market/tickers", {"productType": PRODUCT_TYPE})
+
+        if isinstance(ticker_rows, list):
+            for item in ticker_rows:
                 sym = str(item.get("symbol", "")).upper()
-                rate = float(item.get("fundingRate", 0) or 0)
-                funding_map[sym] = rate
+                raw_rate = item.get("fundingRate")
+                if sym and raw_rate is not None and raw_rate != "":
+                    try:
+                        funding_map[sym] = float(raw_rate)
+                    except (TypeError, ValueError):
+                        continue
+
+        if not funding_map and symbols:
+            for sym in symbols:
+                try:
+                    res = api_get(
+                        "/api/v2/mix/market/current-fund-rate",
+                        {"symbol": sym, "productType": PRODUCT_TYPE},
+                    )
+                    if isinstance(res, list) and res:
+                        raw_rate = res[0].get("fundingRate")
+                        if raw_rate is not None and raw_rate != "":
+                            funding_map[sym] = float(raw_rate)
+                    elif isinstance(res, dict) and res.get("fundingRate") is not None:
+                        funding_map[sym] = float(res["fundingRate"])
+                except Exception as sym_exc:
+                    log.debug("Funding fallback failed for %s: %s", sym, sym_exc)
     except Exception as exc:
         log.warning("Could not fetch funding rates: %s", exc)
     return funding_map
@@ -251,7 +272,7 @@ def valid_crypto_contract(contract):
     symbol = str(contract.get("symbol", "")).upper()
     base = str(contract.get("baseCoin", "")).upper()
     quote = str(contract.get("quoteCoin", "")).upper()
-    
+
     if not symbol.endswith("USDT") or quote != "USDT" or not base:
         return False
     if base in EXCLUDED_BASES or base in BLOCKED_BASES or symbol in BLOCKED_SYMBOLS:
@@ -263,8 +284,9 @@ def valid_crypto_contract(contract):
     return True
 
 
-def select_symbols():
-    contracts, tickers = get_contracts_tickers()
+def select_symbols(contracts=None, tickers=None):
+    if contracts is None or tickers is None:
+        contracts, tickers = get_contracts_tickers()
     contract_map = {str(c.get("symbol", "")).upper(): c for c in contracts if c.get("symbol")}
     ticker_map = {str(t.get("symbol", "")).upper(): t for t in tickers if t.get("symbol")}
 
@@ -286,7 +308,8 @@ def select_symbols():
         if price > 0 and volume >= MIN_QUOTE_VOLUME:
             ranked.append((symbol, volume))
 
-    selected = [s for s in PREFERRED if s in dict(ranked)][:TOP_N]
+    ranked_dict = dict(ranked)
+    selected = [s for s in PREFERRED if s in ranked_dict][:TOP_N]
     for symbol, volume in sorted(ranked, key=lambda x: x[1], reverse=True):
         if len(selected) >= TOP_N:
             break
@@ -308,14 +331,17 @@ def add_indicators(df):
     delta = df.close.diff()
     gain = delta.clip(lower=0)
     loss = -delta.clip(upper=0)
-    avg_gain = gain.ewm(alpha=1/14, adjust=False).mean()
-    avg_loss = loss.ewm(alpha=1/14, adjust=False).mean()
+    avg_gain = gain.ewm(alpha=1 / 14, adjust=False).mean()
+    avg_loss = loss.ewm(alpha=1 / 14, adjust=False).mean()
     rs = avg_gain / avg_loss.replace(0, np.nan)
     df["rsi"] = (100 - 100 / (1 + rs)).fillna(50)
 
     prev_close = df.close.shift(1)
-    true_range = pd.concat([df.high - df.low, (df.high - prev_close).abs(), (df.low - prev_close).abs()], axis=1).max(axis=1)
-    df["atr"] = true_range.ewm(alpha=1/14, adjust=False).mean()
+    true_range = pd.concat(
+        [df.high - df.low, (df.high - prev_close).abs(), (df.low - prev_close).abs()],
+        axis=1,
+    ).max(axis=1)
+    df["atr"] = true_range.ewm(alpha=1 / 14, adjust=False).mean()
 
     up = df.high.diff()
     down = -df.low.diff()
@@ -323,13 +349,13 @@ def add_indicators(df):
     minus_dm = down.where((down > up) & (down > 0), 0.0)
     safe_atr = df.atr.replace(0, np.nan)
 
-    plus_di = 100 * plus_dm.ewm(alpha=1/14, adjust=False).mean() / safe_atr
-    minus_di = 100 * minus_dm.ewm(alpha=1/14, adjust=False).mean() / safe_atr
+    plus_di = 100 * plus_dm.ewm(alpha=1 / 14, adjust=False).mean() / safe_atr
+    minus_di = 100 * minus_dm.ewm(alpha=1 / 14, adjust=False).mean() / safe_atr
     dx = 100 * (plus_di - minus_di).abs() / (plus_di + minus_di).replace(0, np.nan)
 
     df["plus_di"] = plus_di.fillna(0)
     df["minus_di"] = minus_di.fillna(0)
-    df["adx"] = dx.ewm(alpha=1/14, adjust=False).mean().fillna(0)
+    df["adx"] = dx.ewm(alpha=1 / 14, adjust=False).mean().fillna(0)
 
     avg_vol = df.volume.rolling(20, min_periods=10).mean()
     df["volume_ratio"] = (df.volume / avg_vol.replace(0, np.nan)).fillna(0)
@@ -345,13 +371,20 @@ def add_indicators(df):
 
 
 def fetch_candles(symbol, granularity, limit=CANDLE_LIMIT):
-    data = api_get("/api/v2/mix/market/candles", {"symbol": symbol, "productType": PRODUCT_TYPE, "granularity": granularity, "limit": str(limit)})
+    data = api_get(
+        "/api/v2/mix/market/candles",
+        {"symbol": symbol, "productType": PRODUCT_TYPE, "granularity": granularity, "limit": str(limit)},
+    )
     if not data:
         raise RuntimeError(f"No candle data: {symbol} {granularity}")
 
-    rows = [[int(r[0]), float(r[1]), float(r[2]), float(r[3]), float(r[4]), float(r[5]), float(r[6]) if len(r) > 6 else 0.0] for r in data if len(r) >= 6]
+    rows = [
+        [int(r[0]), float(r[1]), float(r[2]), float(r[3]), float(r[4]), float(r[5]), float(r[6]) if len(r) > 6 else 0.0]
+        for r in data
+        if len(r) >= 6
+    ]
     df = pd.DataFrame(rows, columns=["timestamp", "open", "high", "low", "close", "volume", "turnover"])
-    
+
     intervals = {"5m": 300000, "15m": 900000, "1H": 3600000, "4H": 14400000}
     now_ms = int(time.time() * 1000)
     df = df[df.timestamp + intervals.get(granularity, 300000) <= now_ms].copy()
@@ -394,7 +427,16 @@ def structure_bias(highs, lows):
 
 
 def market_structure(df):
-    empty = {"bos_up": False, "bos_down": False, "choch_up": False, "choch_down": False, "swing_high": 0.0, "swing_low": 0.0, "bias": "UNKNOWN", "event_type": "NONE"}
+    empty = {
+        "bos_up": False,
+        "bos_down": False,
+        "choch_up": False,
+        "choch_down": False,
+        "swing_high": 0.0,
+        "swing_low": 0.0,
+        "bias": "UNKNOWN",
+        "event_type": "NONE",
+    }
     if len(df) < 50:
         return empty
 
@@ -419,10 +461,26 @@ def market_structure(df):
 
         if broke_up:
             event_type = "CHOCH_UP" if bias_before == "BEARISH" else "BOS_UP"
-            return {"bos_up": event_type == "BOS_UP", "choch_up": event_type == "CHOCH_UP", "swing_high": swing_high, "swing_low": swing_low, "bias": "BULLISH", "event_type": event_type, "hold_ok": True}
+            return {
+                "bos_up": event_type == "BOS_UP",
+                "choch_up": event_type == "CHOCH_UP",
+                "swing_high": swing_high,
+                "swing_low": swing_low,
+                "bias": "BULLISH",
+                "event_type": event_type,
+                "hold_ok": True,
+            }
         if broke_down:
             event_type = "CHOCH_DOWN" if bias_before == "BULLISH" else "BOS_DOWN"
-            return {"bos_down": event_type == "BOS_DOWN", "choch_down": event_type == "CHOCH_DOWN", "swing_high": swing_high, "swing_low": swing_low, "bias": "BEARISH", "event_type": event_type, "hold_ok": True}
+            return {
+                "bos_down": event_type == "BOS_DOWN",
+                "choch_down": event_type == "CHOCH_DOWN",
+                "swing_high": swing_high,
+                "swing_low": swing_low,
+                "bias": "BEARISH",
+                "event_type": event_type,
+                "hold_ok": True,
+            }
 
     highs, lows = confirmed_pivots(df)
     if highs and lows:
@@ -457,12 +515,12 @@ def liquidity_analysis(df, lookback=25):
         "sweep_low": sweep_low,
         "equal_high": eq_high,
         "equal_low": eq_low,
-        "trap_detected": sweep_high or sweep_low
+        "trap_detected": sweep_high or sweep_low,
     }
 
 
 def candle_confirmation_routes(df, side):
-    current, previous = df.iloc[-1], df.iloc[-2]
+    current = df.iloc[-1]
     body = abs(float(current.close - current.open))
     atr = max(float(current.atr), 1e-12)
     body_ratio = float(current.body_ratio)
@@ -488,7 +546,6 @@ def trade_levels(df, side):
     current = df.iloc[-1]
     entry = float(current.close)
     atr = max(float(current.atr), entry * 0.0005)
-    
     risk = max(1.2 * atr, entry * 0.0012)
 
     if side == "LONG":
@@ -498,8 +555,8 @@ def trade_levels(df, side):
             "area_high": entry + 0.10 * atr,
             "sl": entry - risk,
             "tp1": entry + 1.5 * risk,
-            "tp2": entry + 3.0 * risk,  # Mota Profit Target 2
-            "tp3": entry + 4.5 * risk   # Max RR Target 3
+            "tp2": entry + 3.0 * risk,
+            "tp3": entry + 4.5 * risk,
         }
 
     return {
@@ -509,7 +566,7 @@ def trade_levels(df, side):
         "sl": entry + risk,
         "tp1": entry - 1.5 * risk,
         "tp2": entry - 3.0 * risk,
-        "tp3": entry - 4.5 * risk
+        "tp3": entry - 4.5 * risk,
     }
 
 
@@ -526,7 +583,7 @@ def momentum_analysis(df5):
             "direction": "UP" if change > 0 else "DOWN" if change < 0 else "NONE",
             "change_pct": change,
             "volume_expansion": expansion,
-            "strong": bool(abs(change) >= threshold and expansion >= 1.0)
+            "strong": bool(abs(change) >= threshold and expansion >= 1.0),
         }
     return output
 
@@ -550,7 +607,7 @@ def analyze_symbol_smc(symbol, d4, d1, d15, d5, funding_rate):
         liquidity = liquidity_analysis(d15)
 
         has_sweep = liquidity["trap_detected"]
-        
+
         side = None
         if trend4 == "BULLISH" and (structure["bias"] == "BULLISH" or liquidity["sweep_low"]):
             side = "LONG"
@@ -560,10 +617,7 @@ def analyze_symbol_smc(symbol, d4, d1, d15, d5, funding_rate):
             return None
 
         # Feature #2: Funding Rate Sentiment Alignment Filter
-        # If funding is heavily positive (>0.01%), crowd is heavily long -> favor short or trap confirmation
-        # If funding is heavily negative (<-0.01%), crowd is heavily short -> favor long or trap confirmation
         if side == "LONG" and funding_rate > 0.02:
-            # Overcrowded long, ensure we have a sweep low trap first
             if not liquidity["sweep_low"]:
                 return None
         elif side == "SHORT" and funding_rate < -0.02:
@@ -574,7 +628,12 @@ def analyze_symbol_smc(symbol, d4, d1, d15, d5, funding_rate):
         if not conf_ok:
             return None
 
-        score = 7 + int(has_sweep) + int(structure["event_type"] != "NONE") + int(pd_zone["zone"] == ("DISCOUNT" if side == "LONG" else "PREMIUM"))
+        score = (
+            7
+            + int(has_sweep)
+            + int(structure["event_type"] != "NONE")
+            + int(pd_zone["zone"] == ("DISCOUNT" if side == "LONG" else "PREMIUM"))
+        )
         if score < MIN_SCORE:
             return None
 
@@ -593,7 +652,7 @@ def analyze_symbol_smc(symbol, d4, d1, d15, d5, funding_rate):
             "rsi5": float(current.rsi),
             "adx5": float(current.adx),
             "volume_ratio5": float(current.volume_ratio),
-            "funding_rate": funding_rate
+            "funding_rate": funding_rate,
         }
     except Exception as exc:
         log.exception("SMC Analysis error for %s: %s", symbol, exc)
@@ -621,7 +680,7 @@ def analyze_symbol_momentum(symbol, d4, d1, d5, funding_rate):
 
         start_price = float(recent_bars.iloc[0].open)
         end_price = float(recent_bars.iloc[-1].close)
-        
+
         long_condition = (green_count >= 2) and (end_price > start_price)
         short_condition = (red_count >= 2) and (end_price < start_price)
 
@@ -671,7 +730,7 @@ def analyze_symbol_momentum(symbol, d4, d1, d5, funding_rate):
             "volume_ratio5": float(current.volume_ratio),
             "extension_atr": extension,
             "confirmation": "Flexible Multi-Candle Momentum Expansion",
-            "funding_rate": funding_rate
+            "funding_rate": funding_rate,
         }
     except Exception as exc:
         log.exception("Momentum Analysis error for %s: %s", symbol, exc)
@@ -685,8 +744,9 @@ def analyze_symbol_momentum(symbol, d4, d1, d5, funding_rate):
 def load_state(path):
     try:
         with open(path, "r", encoding="utf-8") as f:
-            return json.load(f)
-    except:
+            data = json.load(f)
+            return data if isinstance(data, dict) else {}
+    except Exception:
         return {}
 
 
@@ -704,18 +764,18 @@ def fmt(val):
 
 def check_active_trades_for_break_even(symbol, current_price, active_trades_state):
     """
-    Feature #1: Checks if active trades reached TP1 or favorable levels 
+    Feature #1: Checks if active trades reached TP1 or favorable levels
     so the bot can trigger a Break-Even / Secure Profit alert.
     """
     alerts = []
-    if symbol not in active_trades_state:
+    if current_price <= 0 or symbol not in active_trades_state:
         return alerts
 
     trade = active_trades_state[symbol]
     side = trade["side"]
-    entry = trade["entry"]
-    tp1 = trade["tp1"]
-    be_alerted = trade.get("be_alerted", False)
+    entry = float(trade["entry"])
+    tp1 = float(trade["tp1"])
+    be_alerted = bool(trade.get("be_alerted", False))
 
     if not be_alerted:
         hit_tp1 = (side == "LONG" and current_price >= tp1) or (side == "SHORT" and current_price <= tp1)
@@ -770,7 +830,11 @@ def send_telegram(message):
         log.info(message)
         return False
     try:
-        res = SESSION.post(f"https://api.telegram.org/bot{TOKEN}/sendMessage", json={"chat_id": CHAT_ID, "text": message}, timeout=TIMEOUT)
+        res = SESSION.post(
+            f"https://api.telegram.org/bot{TOKEN}/sendMessage",
+            json={"chat_id": CHAT_ID, "text": message},
+            timeout=TIMEOUT,
+        )
         res.raise_for_status()
         return True
     except Exception as exc:
@@ -792,15 +856,31 @@ def process_symbol(symbol, funding_map):
 
         current_price = float(d5.iloc[-1].close)
         return symbol, smc_res, mom_res, current_price
-    except Exception:
+    except Exception as exc:
+        log.warning("Failed processing %s: %s", symbol, exc)
         return symbol, None, None, 0.0
+
+
+def register_active_trade(active_trades, signal):
+    sym = signal["symbol"]
+    existing = active_trades.get(sym)
+    if existing and not existing.get("be_alerted", False):
+        return False
+    active_trades[sym] = {
+        "side": signal["side"],
+        "entry": signal["entry"],
+        "tp1": signal["tp1"],
+        "be_alerted": False,
+    }
+    return True
 
 
 def main():
     log.info("Running Master SMC & Rapid Momentum Bot v5.6 (Advanced)")
     try:
-        symbols = select_symbols()
-        funding_map = get_funding_rates()
+        contracts, tickers = get_contracts_tickers()
+        symbols = select_symbols(contracts=contracts, tickers=tickers)
+        funding_map = get_funding_rates(tickers=tickers, symbols=symbols)
     except Exception as exc:
         log.error("Initialization failed: %s", exc)
         return
@@ -815,9 +895,9 @@ def main():
         futures = {pool.submit(process_symbol, s, funding_map): s for s in symbols}
         for f in as_completed(futures):
             symbol, smc_res, mom_res, current_price = f.result()
-            
+
             # Feature #1: Check active trades for Break-Even / TP1 updates
-            if symbol in active_trades:
+            if symbol in active_trades and current_price > 0:
                 be_alerts = check_active_trades_for_break_even(symbol, current_price, active_trades)
                 for alert in be_alerts:
                     if send_telegram(alert):
@@ -829,8 +909,8 @@ def main():
                 mom_signals.append(mom_res)
 
     for signal in smc_signals:
-        sym = signal['symbol']
-        side = signal['side']
+        sym = signal["symbol"]
+        side = signal["side"]
         key = f"SMC:{sym}:{side}"
         ts = str(signal["candle_ts"])
         if smc_state.get(key) == ts:
@@ -838,13 +918,12 @@ def main():
         if send_telegram(build_smc_message(signal)):
             smc_state[key] = ts
             save_state(smc_state, STATE_FILE)
-            # Register into active trades tracker for Break-Even monitoring
-            active_trades[sym] = {"side": side, "entry": signal["entry"], "tp1": signal["tp1"], "be_alerted": False}
-            save_state(active_trades, ACTIVE_TRADES_FILE)
+            if register_active_trade(active_trades, signal):
+                save_state(active_trades, ACTIVE_TRADES_FILE)
 
     for signal in mom_signals:
-        sym = signal['symbol']
-        side = signal['side']
+        sym = signal["symbol"]
+        side = signal["side"]
         key = f"MOM:{sym}:{side}"
         ts = str(signal["candle_ts"])
         if mom_state.get(key) == ts:
@@ -852,8 +931,8 @@ def main():
         if send_telegram(build_momentum_message(signal)):
             mom_state[key] = ts
             save_state(mom_state, MOMENTUM_STATE_FILE)
-            active_trades[sym] = {"side": side, "entry": signal["entry"], "tp1": signal["tp1"], "be_alerted": False}
-            save_state(active_trades, ACTIVE_TRADES_FILE)
+            if register_active_trade(active_trades, signal):
+                save_state(active_trades, ACTIVE_TRADES_FILE)
 
     log.info("Advanced scan completed successfully.")
 

@@ -11,8 +11,8 @@ import numpy as np
 
 
 # ============================================================
-# MASTER GOLD + TOP 10 CRYPTO SMC & RAPID MOMENTUM BOT v5.6
-# (Safe & Balanced Edition - Funding Sentiment, Volatility Filter & Break-Even)
+# MASTER GOLD + TOP 10 CRYPTO SMC & RAPID MOMENTUM BOT v5.7
+# (Early Ignition, Anti-Trap Filter, Safe SL & 3-TP Targets)
 # Bitget USDT-M Futures
 # 4H / 1H / 15M / 5M / 30M / 2H
 # ALERT ONLY - NO AUTOMATIC TRADING
@@ -61,51 +61,50 @@ RETRIES = 4
 
 
 # ============================================================
-# SIGNAL QUALITY & BALANCED SAFE SETTINGS
+# SIGNAL QUALITY & ANTI-TRAP SETTINGS
 # ============================================================
 
-MIN_SCORE = 8
+MIN_SCORE = int(os.getenv("MIN_SCORE", "9"))
 MIN_ADX = 14.0
 
-MIN_BODY_RATIO_R1 = 0.34
-MIN_VOLUME_RATIO_R1 = 0.90
-MIN_BODY_ATR_R1 = 0.24
+MIN_BODY_RATIO_R1 = 0.36
+MIN_VOLUME_RATIO_R1 = 1.00
+MIN_BODY_ATR_R1 = 0.25
 
-MIN_BODY_RATIO_R2 = 0.52
+MIN_BODY_RATIO_R2 = 0.55
 MIN_BODY_ATR_R2 = 0.45
-MIN_VOLUME_RATIO_R2 = 1.12
+MIN_VOLUME_RATIO_R2 = 1.20
 
-STRONG_5M_VOLUME = 1.35
-STRONG_5M_BODY = 0.55
+# Volatility Filter (blocks flat/choppy squeeze)
+MIN_VOLATILITY_EXPANSION = float(os.getenv("MIN_VOLATILITY_EXPANSION", "1.15"))
 
-WEAK_ADX_STRONG_VOLUME = 1.65
-WEAK_ADX_STRONG_BODY = 0.60
+# Anti-Trap Opposite Wick Threshold (0.45 = 45% of total candle range)
+MAX_OPPOSITE_WICK_RATIO = float(os.getenv("MAX_OPPOSITE_WICK_RATIO", "0.45"))
 
-MAX_EXTENSION_STANDARD = 3.0
-MAX_EXTENSION_RAPID = 3.6
-
-# Safe Volatility Filter (blocks dead/flat squeeze, allows normal expansion)
-MIN_VOLATILITY_EXPANSION = 1.00
-
-# Safe Stop-Loss Risk Settings (reduces tight 5m wick stop-outs)
+# Safe Stop-Loss Risk Settings (SMC)
 SL_ATR_MULTIPLIER = float(os.getenv("SL_ATR_MULTIPLIER", "1.6"))
 MIN_SL_PCT = float(os.getenv("MIN_SL_PCT", "0.0022"))
 
 
 # ============================================================
-# RAPID MOMENTUM SYSTEM SETTINGS (SAFE TUNED)
+# RAPID MOMENTUM SYSTEM SETTINGS (EARLY IGNITION + ANTI-TRAP)
 # ============================================================
 
 MOMENTUM_THRESHOLDS = {
     "30M": (6, 0.28),
     "1H": (12, 0.45),
-    "2H": (24, 0.70)
+    "2H": (24, 0.70),
 }
 
-MIN_MOMENTUM_CONSECUTIVE_BARS = 3
-MIN_MOMENTUM_BODY_RATIO = 0.35
-MIN_MOMENTUM_VOLUME_RATIO = 1.02
-MAX_MOMENTUM_EXTENSION = 3.4
+MIN_MOMENTUM_BODY_RATIO = float(os.getenv("MIN_MOMENTUM_BODY_RATIO", "0.50"))
+MIN_MOMENTUM_VOLUME_RATIO = float(os.getenv("MIN_MOMENTUM_VOLUME_RATIO", "1.35"))
+MAX_MOMENTUM_EXTENSION = float(os.getenv("MAX_MOMENTUM_EXTENSION", "1.50"))
+
+# Early Ignition RSI Windows (avoids late overextended chases)
+LONG_RSI_MIN = 48.0
+LONG_RSI_MAX = 66.0
+SHORT_RSI_MIN = 34.0
+SHORT_RSI_MAX = 52.0
 
 
 # ============================================================
@@ -117,8 +116,6 @@ PIVOT_RIGHT = 3
 
 STRUCTURE_MAX_AGE = 6
 STRUCTURE_ATR_BUFFER = 0.04
-STRUCTURE_HOLD_ATR_TOLERANCE = 0.18
-MIN_POST_BREAK_CANDLES = 1
 
 
 # ============================================================
@@ -130,7 +127,10 @@ PREFERRED = [
     "DOGEUSDT", "ADAUSDT", "AVAXUSDT", "LINKUSDT", "LTCUSDT"
 ]
 
-EXCLUDED_BASES = {"USDT", "USDC", "BUSD", "FDUSD", "TUSD", "USDE", "DAI", "USDD", "UST", "EUR", "GBP", "JPY", "XAG"}
+EXCLUDED_BASES = {
+    "USDT", "USDC", "BUSD", "FDUSD", "TUSD", "USDE", "DAI",
+    "USDD", "UST", "EUR", "GBP", "JPY", "XAG"
+}
 
 BLOCKED_BASES = set(
     """
@@ -148,7 +148,8 @@ BLOCKED_SYMBOLS = {base + "USDT" for base in BLOCKED_BASES}
 BLOCKED_TERMS = (
     "tokenized stock", "tokenised stock", "stock token", "equity token",
     "share token", "stock", "equity", "shares", "etf", "leveraged",
-    "inverse etf", "exchange traded fund", "ultra long", "ultra short", "commodity", "forex"
+    "inverse etf", "exchange traded fund", "ultra long", "ultra short",
+    "commodity", "forex"
 )
 
 BLOCKED_SUFFIXES = (
@@ -171,7 +172,7 @@ log = logging.getLogger("master-smc-momentum-bot")
 SESSION = requests.Session()
 
 SESSION.headers.update({
-    "User-Agent": "Master-SMC-Momentum-Bot/5.6"
+    "User-Agent": "Master-SMC-Momentum-Bot/5.7"
 })
 
 API_LOCK = threading.Lock()
@@ -222,7 +223,7 @@ def api_get(path, params=None):
 
 
 # ============================================================
-# CONTRACTS, TICKERS & FEATURE #2: FUNDING RATE FETCHER
+# CONTRACTS, TICKERS & FUNDING RATE FETCHER
 # ============================================================
 
 def get_contracts_tickers():
@@ -320,7 +321,7 @@ def select_symbols(contracts=None, tickers=None):
 
 
 # ============================================================
-# INDICATORS & FEATURE #3: VOLATILITY SQUEEZE FILTER
+# INDICATORS & VOLATILITY FILTER
 # ============================================================
 
 def add_indicators(df):
@@ -401,6 +402,24 @@ def ema_direction(df):
     if row.close < row.ema50 < row.ema200 and row.ema9 < row.ema21:
         return "BEARISH"
     return "MIXED"
+
+
+def is_trap_candle(candle, side):
+    """Detects rejection/trap wicks against the intended trade direction."""
+    high = float(candle.high)
+    low = float(candle.low)
+    open_p = float(candle.open)
+    close_p = float(candle.close)
+    total_range = max(high - low, 1e-12)
+
+    upper_wick = high - max(open_p, close_p)
+    lower_wick = min(open_p, close_p) - low
+
+    if side == "LONG":
+        return (upper_wick / total_range) > MAX_OPPOSITE_WICK_RATIO
+    if side == "SHORT":
+        return (lower_wick / total_range) > MAX_OPPOSITE_WICK_RATIO
+    return False
 
 
 def confirmed_pivots(df):
@@ -520,6 +539,9 @@ def liquidity_analysis(df, lookback=25):
 
 def candle_confirmation_routes(df, side):
     current = df.iloc[-1]
+    if is_trap_candle(current, side):
+        return False, "Rejected by opposite-wick trap filter"
+
     body = abs(float(current.close - current.open))
     atr = max(float(current.atr), 1e-12)
     body_ratio = float(current.body_ratio)
@@ -569,6 +591,43 @@ def trade_levels(df, side):
     }
 
 
+def momentum_trade_levels(df5, side):
+    """Safe SL outside recent swing + practical TP1/TP2/TP3 for early momentum entries."""
+    current = df5.iloc[-1]
+    entry = float(current.close)
+    atr = max(float(current.atr), entry * 0.0005)
+    recent_swing = df5.iloc[-5:]
+    swing_low = float(recent_swing.low.min())
+    swing_high = float(recent_swing.high.max())
+
+    if side == "LONG":
+        raw_sl = min(swing_low - (0.30 * atr), entry - (1.30 * atr))
+        sl = max(raw_sl, entry - (2.00 * atr))
+        risk = max(entry - sl, atr * 0.75)
+        return {
+            "entry": entry,
+            "area_low": entry - 0.15 * atr,
+            "area_high": entry + 0.10 * atr,
+            "sl": sl,
+            "tp1": entry + (1.0 * risk),
+            "tp2": entry + (1.8 * risk),
+            "tp3": entry + (3.0 * risk),
+        }
+
+    raw_sl = max(swing_high + (0.30 * atr), entry + (1.30 * atr))
+    sl = min(raw_sl, entry + (2.00 * atr))
+    risk = max(sl - entry, atr * 0.75)
+    return {
+        "entry": entry,
+        "area_low": entry - 0.10 * atr,
+        "area_high": entry + 0.15 * atr,
+        "sl": sl,
+        "tp1": entry - (1.0 * risk),
+        "tp2": entry - (1.8 * risk),
+        "tp3": entry - (3.0 * risk),
+    }
+
+
 def momentum_analysis(df5):
     output = {}
     price = float(df5.iloc[-1].close)
@@ -588,7 +647,7 @@ def momentum_analysis(df5):
 
 
 # ============================================================
-# ANALYZE SYMBOL: SMC SYSTEM (15M CONFIRMATION + FEATURE 2 & 3)
+# ANALYZE SYMBOL: SMC SYSTEM (15M CONFIRMATION + ANTI-TRAP)
 # ============================================================
 
 def analyze_symbol_smc(symbol, d4, d1, d15, d5, funding_rate):
@@ -658,12 +717,14 @@ def analyze_symbol_smc(symbol, d4, d1, d15, d5, funding_rate):
 
 
 # ============================================================
-# ANALYZE SYMBOL: RAPID MOMENTUM SYSTEM (SAFE TUNED)
+# ANALYZE SYMBOL: RAPID MOMENTUM SYSTEM (EARLY IGNITION)
 # ============================================================
 
 def analyze_symbol_momentum(symbol, d4, d1, d5, funding_rate):
     try:
         current = d5.iloc[-1]
+        prev = d5.iloc[-2]
+
         vol_exp = float(current.get("volatility_expansion", 1.0))
         if vol_exp < MIN_VOLATILITY_EXPANSION:
             return None
@@ -672,21 +733,26 @@ def analyze_symbol_momentum(symbol, d4, d1, d5, funding_rate):
         trend1 = ema_direction(d1)
         momentum = momentum_analysis(d5)
 
-        recent_bars = d5.iloc[-MIN_MOMENTUM_CONSECUTIVE_BARS:]
-        green_count = (recent_bars.close > recent_bars.open).sum()
-        red_count = (recent_bars.close < recent_bars.open).sum()
+        price = float(current.close)
+        open_p = float(current.open)
+        prev_high = float(prev.high)
+        prev_low = float(prev.low)
+        rsi = float(current.rsi)
 
-        start_price = float(recent_bars.iloc[0].open)
-        end_price = float(recent_bars.iloc[-1].close)
+        # Early Ignition: move starts now on latest 5m candle (not late after multi-bar dump/pump)
+        long_ignition = (price > open_p) and (price > prev_high) and (LONG_RSI_MIN <= rsi <= LONG_RSI_MAX)
+        short_ignition = (price < open_p) and (price < prev_low) and (SHORT_RSI_MIN <= rsi <= SHORT_RSI_MAX)
 
-        long_condition = (green_count >= 2) and (end_price > start_price)
-        short_condition = (red_count >= 2) and (end_price < start_price)
-
-        if not long_condition and not short_condition:
+        if not long_ignition and not short_ignition:
             return None
 
-        side = "LONG" if long_condition else "SHORT"
+        side = "LONG" if long_ignition else "SHORT"
 
+        # Anti-trap opposite wick check on ignition candle
+        if is_trap_candle(current, side):
+            return None
+
+        # Higher-timeframe guard against counter-trend fake bounces
         if side == "LONG" and trend4 == "BEARISH":
             return None
         if side == "SHORT" and trend4 == "BULLISH":
@@ -705,20 +771,12 @@ def analyze_symbol_momentum(symbol, d4, d1, d5, funding_rate):
         if current.volume_ratio < MIN_MOMENTUM_VOLUME_RATIO or current.body_ratio < MIN_MOMENTUM_BODY_RATIO:
             return None
 
-        price = float(current.close)
         atr = max(float(current.atr), 1e-12)
         extension = abs(price - float(current.ema21)) / atr
-
         if extension > MAX_MOMENTUM_EXTENSION:
             return None
 
-        rsi = float(current.rsi)
-        if side == "LONG" and rsi > 76:
-            return None
-        if side == "SHORT" and rsi < 24:
-            return None
-
-        levels = trade_levels(d5, side)
+        levels = momentum_trade_levels(d5, side)
 
         return {
             "symbol": symbol,
@@ -732,7 +790,7 @@ def analyze_symbol_momentum(symbol, d4, d1, d5, funding_rate):
             "adx5": float(current.adx),
             "volume_ratio5": float(current.volume_ratio),
             "extension_atr": extension,
-            "confirmation": "Safe Multi-Candle Momentum Expansion",
+            "confirmation": "Early 5M Ignition + Anti-Trap + 30M/1H Aligned",
             "funding_rate": funding_rate,
         }
     except Exception as exc:
@@ -741,7 +799,7 @@ def analyze_symbol_momentum(symbol, d4, d1, d5, funding_rate):
 
 
 # ============================================================
-# STATE, FEATURE 1: BREAK-EVEN TRACKER & TELEGRAM DISPATCH
+# STATE, BREAK-EVEN TRACKER & TELEGRAM DISPATCH
 # ============================================================
 
 def load_state(path):
@@ -808,19 +866,19 @@ def build_smc_message(signal):
 
 
 def build_momentum_message(signal):
-    direction = "🟢 LONG (MOMENTUM)" if signal["side"] == "LONG" else "🔴 SHORT (MOMENTUM)"
+    direction = "🟢 LONG (EARLY IGNITION)" if signal["side"] == "LONG" else "🔴 SHORT (EARLY IGNITION)"
     return (
-        f"🚀 RAPID MOMENTUM EXPANSION SIGNAL\n\n"
+        f"🚀 RAPID MOMENTUM IGNITION SIGNAL\n\n"
         f"Coin: {signal['symbol']} ({direction})\n\n"
         f"Entry: {fmt(signal['entry'])}\n"
-        f"Stop Loss: {fmt(signal['sl'])}\n"
+        f"Stop Loss: {fmt(signal['sl'])} (Safe swing + ATR buffer)\n"
         f"TP1: {fmt(signal['tp1'])}\n"
-        f"TP2: {fmt(signal['tp2'])} (Extended Mota Target)\n"
-        f"TP3: {fmt(signal['tp3'])} (Massive Move Target)\n\n"
+        f"TP2: {fmt(signal['tp2'])}\n"
+        f"TP3: {fmt(signal['tp3'])}\n\n"
         f"Volume Expansion: x{signal['volume_ratio5']:.2f}\n"
         f"Funding Rate: {signal['funding_rate']*100:.4f}%\n"
         f"Confirmation: {signal['confirmation']}\n\n"
-        f"Risk Note: High-speed breakout alert."
+        f"Risk Note: High-speed breakout alert, manage risk properly."
     )
 
 
@@ -872,7 +930,7 @@ def register_active_trade(active_trades, signal):
 
 
 def main():
-    log.info("Running Master SMC & Rapid Momentum Bot v5.6 (Safe & Balanced)")
+    log.info("Running Master SMC & Rapid Momentum Bot v5.7 (Early Ignition & Anti-Trap)")
     if not TOKEN or not CHAT_ID:
         log.warning("Telegram credentials not set (TOKEN=%s, CHAT_ID=%s)", bool(TOKEN), bool(CHAT_ID))
 

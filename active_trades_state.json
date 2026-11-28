@@ -4,5 +4,11 @@
     "entry": 0.05751,
     "tp1": 0.05733757824770069,
     "be_alerted": true
+  },
+  "ZECUSDT": {
+    "side": "SHORT",
+    "entry": 730.49,
+    "tp1": 722.3946775835439,
+    "be_alerted": false
   }
 }

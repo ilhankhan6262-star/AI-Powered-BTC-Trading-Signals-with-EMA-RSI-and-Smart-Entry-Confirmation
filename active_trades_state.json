@@ -3,6 +3,6 @@
     "side": "SHORT",
     "entry": 0.05751,
     "tp1": 0.05733757824770069,
-    "be_alerted": false
+    "be_alerted": true
   }
 }

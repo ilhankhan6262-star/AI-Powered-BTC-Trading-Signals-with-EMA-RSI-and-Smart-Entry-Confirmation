@@ -10,5 +10,11 @@
     "entry": 730.49,
     "tp1": 722.3946775835439,
     "be_alerted": false
+  },
+  "ADAUSDT": {
+    "side": "SHORT",
+    "entry": 0.1456,
+    "tp1": 0.1450686911085936,
+    "be_alerted": false
   }
 }

@@ -588,12 +588,13 @@ def momentum_analysis(df5):
 
 
 # ============================================================
-# ANALYZE SYMBOL: SMC SYSTEM (WITH FEATURE 2 & 3)
+# ANALYZE SYMBOL: SMC SYSTEM (15M CONFIRMATION + FEATURE 2 & 3)
 # ============================================================
 
 def analyze_symbol_smc(symbol, d4, d1, d15, d5, funding_rate):
     try:
         current = d5.iloc[-1]
+        current15 = d15.iloc[-1]
 
         vol_exp = float(current.get("volatility_expansion", 1.0))
         if vol_exp < MIN_VOLATILITY_EXPANSION:
@@ -621,7 +622,7 @@ def analyze_symbol_smc(symbol, d4, d1, d15, d5, funding_rate):
             if not liquidity["sweep_high"]:
                 return None
 
-        conf_ok, conf_reason = candle_confirmation_routes(d5, side)
+        conf_ok, conf_reason = candle_confirmation_routes(d15, side)
         if not conf_ok:
             return None
 
@@ -639,13 +640,13 @@ def analyze_symbol_smc(symbol, d4, d1, d15, d5, funding_rate):
             "side": side,
             "score": score,
             **trade_levels(d5, side),
-            "candle_ts": int(current.timestamp),
+            "candle_ts": int(current15.timestamp),
             "trend4": trend4,
             "trend1": trend1,
             "pd_zone": pd_zone,
             "liquidity": liquidity,
             "structure": structure,
-            "confirmation": conf_reason,
+            "confirmation": f"15M {conf_reason}",
             "rsi5": float(current.rsi),
             "adx5": float(current.adx),
             "volume_ratio5": float(current.volume_ratio),

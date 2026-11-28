@@ -87,6 +87,10 @@ MAX_EXTENSION_RAPID = 3.6
 # Safe Volatility Filter (blocks dead/flat squeeze, allows normal expansion)
 MIN_VOLATILITY_EXPANSION = 1.00
 
+# Safe Stop-Loss Risk Settings (reduces tight 5m wick stop-outs)
+SL_ATR_MULTIPLIER = float(os.getenv("SL_ATR_MULTIPLIER", "1.6"))
+MIN_SL_PCT = float(os.getenv("MIN_SL_PCT", "0.0022"))
+
 
 # ============================================================
 # RAPID MOMENTUM SYSTEM SETTINGS (SAFE TUNED)
@@ -541,7 +545,7 @@ def trade_levels(df, side):
     current = df.iloc[-1]
     entry = float(current.close)
     atr = max(float(current.atr), entry * 0.0005)
-    risk = max(1.2 * atr, entry * 0.0012)
+    risk = max(SL_ATR_MULTIPLIER * atr, entry * MIN_SL_PCT)
 
     if side == "LONG":
         return {
@@ -682,7 +686,6 @@ def analyze_symbol_momentum(symbol, d4, d1, d5, funding_rate):
 
         side = "LONG" if long_condition else "SHORT"
 
-        # Keep 4H/1H aligned against opposite trend to avoid counter-trend traps
         if side == "LONG" and trend4 == "BEARISH":
             return None
         if side == "SHORT" and trend4 == "BULLISH":
@@ -705,7 +708,7 @@ def analyze_symbol_momentum(symbol, d4, d1, d5, funding_rate):
         atr = max(float(current.atr), 1e-12)
         extension = abs(price - float(current.ema21)) / atr
 
-        if extension > MIN_MOMENTUM_EXTENSION if False else extension > MAX_MOMENTUM_EXTENSION:
+        if extension > MAX_MOMENTUM_EXTENSION:
             return None
 
         rsi = float(current.rsi)

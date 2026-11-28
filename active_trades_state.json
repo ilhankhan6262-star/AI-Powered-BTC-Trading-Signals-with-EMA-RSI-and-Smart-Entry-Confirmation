@@ -34,5 +34,11 @@
     "entry": 0.01726,
     "tp1": 0.01645672084347888,
     "be_alerted": false
+  },
+  "TRUMPUSDT": {
+    "side": "SHORT",
+    "entry": 0.7377,
+    "tp1": 0.7231209015582198,
+    "be_alerted": false
   }
 }

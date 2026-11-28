@@ -13,8 +13,20 @@
   },
   "ADAUSDT": {
     "side": "SHORT",
-    "entry": 0.1456,
-    "tp1": 0.1450686911085936,
+    "entry": 0.1454,
+    "tp1": 0.14476633290622662,
+    "be_alerted": false
+  },
+  "BTCUSDT": {
+    "side": "SHORT",
+    "entry": 59205.9,
+    "tp1": 58969.24836353597,
+    "be_alerted": false
+  },
+  "EVAAUSDT": {
+    "side": "SHORT",
+    "entry": 1.7612,
+    "tp1": 1.452154977714053,
     "be_alerted": false
   }
 }

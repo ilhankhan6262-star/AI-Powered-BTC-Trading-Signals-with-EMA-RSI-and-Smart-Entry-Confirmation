@@ -12,7 +12,7 @@ import numpy as np
 
 # ============================================================
 # MASTER GOLD + TOP 10 CRYPTO SMC & RAPID MOMENTUM BOT v5.6
-# (Upgraded with Funding Sentiment, Volatility Squeeze & Break-Even Alerts)
+# (Safe & Balanced Edition - Funding Sentiment, Volatility Filter & Break-Even)
 # Bitget USDT-M Futures
 # 4H / 1H / 15M / 5M / 30M / 2H
 # ALERT ONLY - NO AUTOMATIC TRADING
@@ -61,19 +61,19 @@ RETRIES = 4
 
 
 # ============================================================
-# SIGNAL QUALITY & ADVANCED SETTINGS
+# SIGNAL QUALITY & BALANCED SAFE SETTINGS
 # ============================================================
 
 MIN_SCORE = 8
 MIN_ADX = 14.0
 
-MIN_BODY_RATIO_R1 = 0.35
+MIN_BODY_RATIO_R1 = 0.34
 MIN_VOLUME_RATIO_R1 = 0.90
-MIN_BODY_ATR_R1 = 0.25
+MIN_BODY_ATR_R1 = 0.24
 
-MIN_BODY_RATIO_R2 = 0.55
-MIN_BODY_ATR_R2 = 0.50
-MIN_VOLUME_RATIO_R2 = 1.15
+MIN_BODY_RATIO_R2 = 0.52
+MIN_BODY_ATR_R2 = 0.45
+MIN_VOLUME_RATIO_R2 = 1.12
 
 STRONG_5M_VOLUME = 1.35
 STRONG_5M_BODY = 0.55
@@ -82,26 +82,26 @@ WEAK_ADX_STRONG_VOLUME = 1.65
 WEAK_ADX_STRONG_BODY = 0.60
 
 MAX_EXTENSION_STANDARD = 3.0
-MAX_EXTENSION_RAPID = 3.8
+MAX_EXTENSION_RAPID = 3.6
 
-# Volatility Filter Settings (Bollinger Band Width / ATR expansion)
-MIN_VOLATILITY_EXPANSION = 1.05
+# Safe Volatility Filter (blocks dead/flat squeeze, allows normal expansion)
+MIN_VOLATILITY_EXPANSION = 1.00
 
 
 # ============================================================
-# RAPID MOMENTUM SYSTEM SETTINGS
+# RAPID MOMENTUM SYSTEM SETTINGS (SAFE TUNED)
 # ============================================================
 
 MOMENTUM_THRESHOLDS = {
-    "30M": (6, 0.35),
-    "1H": (12, 0.55),
-    "2H": (24, 0.80)
+    "30M": (6, 0.28),
+    "1H": (12, 0.45),
+    "2H": (24, 0.70)
 }
 
 MIN_MOMENTUM_CONSECUTIVE_BARS = 3
-MIN_MOMENTUM_BODY_RATIO = 0.40
-MIN_MOMENTUM_VOLUME_RATIO = 1.10
-MAX_MOMENTUM_EXTENSION = 3.5
+MIN_MOMENTUM_BODY_RATIO = 0.35
+MIN_MOMENTUM_VOLUME_RATIO = 1.02
+MAX_MOMENTUM_EXTENSION = 3.4
 
 
 # ============================================================
@@ -228,10 +228,6 @@ def get_contracts_tickers():
 
 
 def get_funding_rates(tickers=None, symbols=None):
-    """
-    Feature #2: Extracts live funding rates from Bitget tickers (with optional
-    per-symbol fallback to /api/v2/mix/market/current-fund-rate).
-    """
     funding_map = {}
     try:
         ticker_rows = tickers
@@ -361,7 +357,6 @@ def add_indicators(df):
     df["volume_ratio"] = (df.volume / avg_vol.replace(0, np.nan)).fillna(0)
     df["body_ratio"] = ((df.close - df.open).abs() / (df.high - df.low).replace(0, np.nan)).fillna(0)
 
-    # Feature #3: Bollinger Bands / Volatility Expansion Check
     bb_sma = df.close.rolling(20).mean()
     bb_std = df.close.rolling(20).std()
     df["bb_width"] = (4 * bb_std) / bb_sma.replace(0, np.nan)
@@ -596,7 +591,6 @@ def analyze_symbol_smc(symbol, d4, d1, d15, d5, funding_rate):
     try:
         current = d5.iloc[-1]
 
-        # Feature #3: Volatility Squeeze Filter Check
         vol_exp = float(current.get("volatility_expansion", 1.0))
         if vol_exp < MIN_VOLATILITY_EXPANSION:
             return None
@@ -616,7 +610,6 @@ def analyze_symbol_smc(symbol, d4, d1, d15, d5, funding_rate):
         else:
             return None
 
-        # Feature #2: Funding Rate Sentiment Alignment Filter
         if side == "LONG" and funding_rate > 0.02:
             if not liquidity["sweep_low"]:
                 return None
@@ -660,7 +653,7 @@ def analyze_symbol_smc(symbol, d4, d1, d15, d5, funding_rate):
 
 
 # ============================================================
-# ANALYZE SYMBOL: RAPID MOMENTUM SYSTEM
+# ANALYZE SYMBOL: RAPID MOMENTUM SYSTEM (SAFE TUNED)
 # ============================================================
 
 def analyze_symbol_momentum(symbol, d4, d1, d5, funding_rate):
@@ -689,6 +682,12 @@ def analyze_symbol_momentum(symbol, d4, d1, d5, funding_rate):
 
         side = "LONG" if long_condition else "SHORT"
 
+        # Keep 4H/1H aligned against opposite trend to avoid counter-trend traps
+        if side == "LONG" and trend4 == "BEARISH":
+            return None
+        if side == "SHORT" and trend4 == "BULLISH":
+            return None
+
         m30 = momentum["30M"]
         m1h = momentum["1H"]
         required_dir = "UP" if side == "LONG" else "DOWN"
@@ -706,13 +705,13 @@ def analyze_symbol_momentum(symbol, d4, d1, d5, funding_rate):
         atr = max(float(current.atr), 1e-12)
         extension = abs(price - float(current.ema21)) / atr
 
-        if extension > MAX_MOMENTUM_EXTENSION:
+        if extension > MIN_MOMENTUM_EXTENSION if False else extension > MAX_MOMENTUM_EXTENSION:
             return None
 
         rsi = float(current.rsi)
-        if side == "LONG" and rsi > 78:
+        if side == "LONG" and rsi > 76:
             return None
-        if side == "SHORT" and rsi < 22:
+        if side == "SHORT" and rsi < 24:
             return None
 
         levels = trade_levels(d5, side)
@@ -729,7 +728,7 @@ def analyze_symbol_momentum(symbol, d4, d1, d5, funding_rate):
             "adx5": float(current.adx),
             "volume_ratio5": float(current.volume_ratio),
             "extension_atr": extension,
-            "confirmation": "Flexible Multi-Candle Momentum Expansion",
+            "confirmation": "Safe Multi-Candle Momentum Expansion",
             "funding_rate": funding_rate,
         }
     except Exception as exc:
@@ -763,10 +762,6 @@ def fmt(val):
 
 
 def check_active_trades_for_break_even(symbol, current_price, active_trades_state):
-    """
-    Feature #1: Checks if active trades reached TP1 or favorable levels
-    so the bot can trigger a Break-Even / Secure Profit alert.
-    """
     alerts = []
     if current_price <= 0 or symbol not in active_trades_state:
         return alerts
@@ -827,7 +822,7 @@ def build_momentum_message(signal):
 
 def send_telegram(message):
     if not TOKEN or not CHAT_ID:
-        log.info(message)
+        log.warning("TELEGRAM_TOKEN or CHAT_ID missing; logging signal instead:\n%s", message)
         return False
     try:
         res = SESSION.post(
@@ -863,9 +858,6 @@ def process_symbol(symbol, funding_map):
 
 def register_active_trade(active_trades, signal):
     sym = signal["symbol"]
-    existing = active_trades.get(sym)
-    if existing and not existing.get("be_alerted", False):
-        return False
     active_trades[sym] = {
         "side": signal["side"],
         "entry": signal["entry"],
@@ -876,11 +868,15 @@ def register_active_trade(active_trades, signal):
 
 
 def main():
-    log.info("Running Master SMC & Rapid Momentum Bot v5.6 (Advanced)")
+    log.info("Running Master SMC & Rapid Momentum Bot v5.6 (Safe & Balanced)")
+    if not TOKEN or not CHAT_ID:
+        log.warning("Telegram credentials not set (TOKEN=%s, CHAT_ID=%s)", bool(TOKEN), bool(CHAT_ID))
+
     try:
         contracts, tickers = get_contracts_tickers()
         symbols = select_symbols(contracts=contracts, tickers=tickers)
         funding_map = get_funding_rates(tickers=tickers, symbols=symbols)
+        log.info("Scanning %d symbols: %s", len(symbols), ", ".join(symbols))
     except Exception as exc:
         log.error("Initialization failed: %s", exc)
         return
@@ -896,7 +892,6 @@ def main():
         for f in as_completed(futures):
             symbol, smc_res, mom_res, current_price = f.result()
 
-            # Feature #1: Check active trades for Break-Even / TP1 updates
             if symbol in active_trades and current_price > 0:
                 be_alerts = check_active_trades_for_break_even(symbol, current_price, active_trades)
                 for alert in be_alerts:
@@ -908,14 +903,18 @@ def main():
             if mom_res:
                 mom_signals.append(mom_res)
 
+    sent_count = 0
+
     for signal in smc_signals:
         sym = signal["symbol"]
         side = signal["side"]
         key = f"SMC:{sym}:{side}"
         ts = str(signal["candle_ts"])
         if smc_state.get(key) == ts:
+            log.info("Skipping duplicate SMC signal for %s %s on candle %s", sym, side, ts)
             continue
         if send_telegram(build_smc_message(signal)):
+            sent_count += 1
             smc_state[key] = ts
             save_state(smc_state, STATE_FILE)
             if register_active_trade(active_trades, signal):
@@ -927,14 +926,21 @@ def main():
         key = f"MOM:{sym}:{side}"
         ts = str(signal["candle_ts"])
         if mom_state.get(key) == ts:
+            log.info("Skipping duplicate MOM signal for %s %s on candle %s", sym, side, ts)
             continue
         if send_telegram(build_momentum_message(signal)):
+            sent_count += 1
             mom_state[key] = ts
             save_state(mom_state, MOMENTUM_STATE_FILE)
             if register_active_trade(active_trades, signal):
                 save_state(active_trades, ACTIVE_TRADES_FILE)
 
-    log.info("Advanced scan completed successfully.")
+    log.info(
+        "Advanced scan completed successfully. SMC matches=%d, MOM matches=%d, Telegram sent=%d",
+        len(smc_signals),
+        len(mom_signals),
+        sent_count,
+    )
 
 
 if __name__ == "__main__":

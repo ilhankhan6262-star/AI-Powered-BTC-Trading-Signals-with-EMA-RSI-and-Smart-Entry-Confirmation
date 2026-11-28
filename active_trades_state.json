@@ -28,5 +28,11 @@
     "entry": 1.7612,
     "tp1": 1.452154977714053,
     "be_alerted": false
+  },
+  "WLFIUSDT": {
+    "side": "SHORT",
+    "entry": 0.01726,
+    "tp1": 0.01645672084347888,
+    "be_alerted": false
   }
 }

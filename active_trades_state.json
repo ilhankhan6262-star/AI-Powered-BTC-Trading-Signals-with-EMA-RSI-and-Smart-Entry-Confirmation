@@ -37,8 +37,8 @@
   },
   "TRUMPUSDT": {
     "side": "SHORT",
-    "entry": 0.7377,
-    "tp1": 0.7231209015582198,
+    "entry": 0.7208,
+    "tp1": 0.7074758389463175,
     "be_alerted": false
   },
   "OUSDT": {

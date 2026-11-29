@@ -11,8 +11,8 @@ import numpy as np
 
 
 # ============================================================
-# MASTER GOLD + TOP 10 CRYPTO SMC & RAPID MOMENTUM BOT v5.8
-# (Balanced Early Ignition, Anti-Trap Filter & Bigger TP1/TP2/TP3)
+# MASTER GOLD + TOP 10 CRYPTO SMC & RAPID MOMENTUM BOT v5.9
+# (Dual-Side Pullback Bounce & Pullback Down + Anti-Trap + Big TPs)
 # Bitget USDT-M Futures
 # 4H / 1H / 15M / 5M / 30M / 2H
 # ALERT ONLY - NO AUTOMATIC TRADING
@@ -76,7 +76,7 @@ MIN_BODY_ATR_R2 = 0.45
 MIN_VOLUME_RATIO_R2 = 1.15
 
 # Balanced Volatility Filter
-MIN_VOLATILITY_EXPANSION = float(os.getenv("MIN_VOLATILITY_EXPANSION", "1.06"))
+MIN_VOLATILITY_EXPANSION = float(os.getenv("MIN_VOLATILITY_EXPANSION", "1.04"))
 
 # Anti-Trap Opposite Wick Threshold (0.45 = 45% of total candle range)
 MAX_OPPOSITE_WICK_RATIO = float(os.getenv("MAX_OPPOSITE_WICK_RATIO", "0.45"))
@@ -87,24 +87,24 @@ MIN_SL_PCT = float(os.getenv("MIN_SL_PCT", "0.0022"))
 
 
 # ============================================================
-# RAPID MOMENTUM SYSTEM SETTINGS (BALANCED EARLY IGNITION)
+# RAPID MOMENTUM SYSTEM SETTINGS (PULLBACK BOUNCE & PULLBACK DOWN)
 # ============================================================
 
 MOMENTUM_THRESHOLDS = {
-    "30M": (6, 0.25),
-    "1H": (12, 0.40),
-    "2H": (24, 0.65),
+    "30M": (6, 0.20),
+    "1H": (12, 0.32),
+    "2H": (24, 0.55),
 }
 
-MIN_MOMENTUM_BODY_RATIO = float(os.getenv("MIN_MOMENTUM_BODY_RATIO", "0.42"))
-MIN_MOMENTUM_VOLUME_RATIO = float(os.getenv("MIN_MOMENTUM_VOLUME_RATIO", "1.15"))
-MAX_MOMENTUM_EXTENSION = float(os.getenv("MAX_MOMENTUM_EXTENSION", "2.20"))
+MIN_MOMENTUM_BODY_RATIO = float(os.getenv("MIN_MOMENTUM_BODY_RATIO", "0.40"))
+MIN_MOMENTUM_VOLUME_RATIO = float(os.getenv("MIN_MOMENTUM_VOLUME_RATIO", "1.10"))
+MAX_MOMENTUM_EXTENSION = float(os.getenv("MAX_MOMENTUM_EXTENSION", "2.30"))
 
-# Balanced Ignition RSI Windows (catches early drops & rises without late overextension)
-LONG_RSI_MIN = 45.0
-LONG_RSI_MAX = 72.0
-SHORT_RSI_MIN = 22.0
-SHORT_RSI_MAX = 55.0
+# Pullback Bounce (LONG) & Pullback Down (SHORT) RSI Windows
+LONG_RSI_MIN = 28.0
+LONG_RSI_MAX = 68.0
+SHORT_RSI_MIN = 32.0
+SHORT_RSI_MAX = 75.0
 
 
 # ============================================================
@@ -172,7 +172,7 @@ log = logging.getLogger("master-smc-momentum-bot")
 SESSION = requests.Session()
 
 SESSION.headers.update({
-    "User-Agent": "Master-SMC-Momentum-Bot/5.8"
+    "User-Agent": "Master-SMC-Momentum-Bot/5.9"
 })
 
 API_LOCK = threading.Lock()
@@ -642,7 +642,7 @@ def momentum_analysis(df5):
             "direction": "UP" if change > 0 else "DOWN" if change < 0 else "NONE",
             "change_pct": change,
             "volume_expansion": expansion,
-            "strong": bool(abs(change) >= threshold and expansion >= 1.0),
+            "strong": bool(abs(change) >= threshold and expansion >= 0.95),
         }
     return output
 
@@ -718,7 +718,7 @@ def analyze_symbol_smc(symbol, d4, d1, d15, d5, funding_rate):
 
 
 # ============================================================
-# ANALYZE SYMBOL: RAPID MOMENTUM SYSTEM (BALANCED IGNITION)
+# ANALYZE SYMBOL: RAPID MOMENTUM SYSTEM (DUAL-SIDE PULLBACK)
 # ============================================================
 
 def analyze_symbol_momentum(symbol, d4, d1, d5, funding_rate):
@@ -741,38 +741,34 @@ def analyze_symbol_momentum(symbol, d4, d1, d5, funding_rate):
         prev_low = float(prev.low)
         rsi = float(current.rsi)
 
-        # Balanced early ignition: catches breakout or continuation start without missing drops
-        long_ignition = (
+        # Dual-side pullback ignition: supports both pullback bounce (LONG) and pullback down (SHORT)
+        long_pullback_bounce = (
             (price > open_p)
             and (price > prev_high or price > prev_close)
             and (LONG_RSI_MIN <= rsi <= LONG_RSI_MAX)
         )
-        short_ignition = (
+        short_pullback_down = (
             (price < open_p)
             and (price < prev_low or price < prev_close)
             and (SHORT_RSI_MIN <= rsi <= SHORT_RSI_MAX)
         )
 
-        if not long_ignition and not short_ignition:
+        if not long_pullback_bounce and not short_pullback_down:
             return None
 
-        side = "LONG" if long_ignition else "SHORT"
+        side = "LONG" if long_pullback_bounce else "SHORT"
 
-        # Anti-trap opposite wick check on ignition candle
+        # Anti-trap opposite wick check on pullback candle
         if is_trap_candle(current, side):
-            return None
-
-        # Higher-timeframe guard against counter-trend fake bounces
-        if side == "LONG" and trend4 == "BEARISH":
-            return None
-        if side == "SHORT" and trend4 == "BULLISH":
             return None
 
         m30 = momentum["30M"]
         m1h = momentum["1H"]
         required_dir = "UP" if side == "LONG" else "DOWN"
 
-        if m30["direction"] != required_dir or m1h["direction"] != required_dir:
+        # Allow pullback signals when 30M or 1H shows directional pull move without overextension
+        dir_aligned = (m30["direction"] == required_dir) or (m1h["direction"] == required_dir)
+        if not dir_aligned:
             return None
 
         if not m30["strong"] and not m1h["strong"]:
@@ -787,6 +783,7 @@ def analyze_symbol_momentum(symbol, d4, d1, d5, funding_rate):
             return None
 
         levels = momentum_trade_levels(d5, side)
+        pullback_label = "PULLBACK BOUNCE" if side == "LONG" else "PULLBACK DOWN"
 
         return {
             "symbol": symbol,
@@ -800,7 +797,7 @@ def analyze_symbol_momentum(symbol, d4, d1, d5, funding_rate):
             "adx5": float(current.adx),
             "volume_ratio5": float(current.volume_ratio),
             "extension_atr": extension,
-            "confirmation": "Balanced 5M Ignition + Anti-Trap + 30M/1H Aligned",
+            "confirmation": f"5M {pullback_label} + Anti-Trap + 30M/1H Pull Move",
             "funding_rate": funding_rate,
         }
     except Exception as exc:
@@ -876,9 +873,9 @@ def build_smc_message(signal):
 
 
 def build_momentum_message(signal):
-    direction = "🟢 LONG (EARLY IGNITION)" if signal["side"] == "LONG" else "🔴 SHORT (EARLY IGNITION)"
+    direction = "🟢 LONG (PULLBACK BOUNCE)" if signal["side"] == "LONG" else "🔴 SHORT (PULLBACK DOWN)"
     return (
-        f"🚀 RAPID MOMENTUM IGNITION SIGNAL\n\n"
+        f"🚀 RAPID MOMENTUM PULLBACK SIGNAL\n\n"
         f"Coin: {signal['symbol']} ({direction})\n\n"
         f"Entry: {fmt(signal['entry'])}\n"
         f"Stop Loss: {fmt(signal['sl'])} (Safe swing + ATR buffer)\n"
@@ -888,7 +885,7 @@ def build_momentum_message(signal):
         f"Volume Expansion: x{signal['volume_ratio5']:.2f}\n"
         f"Funding Rate: {signal['funding_rate']*100:.4f}%\n"
         f"Confirmation: {signal['confirmation']}\n\n"
-        f"Risk Note: High-speed breakout alert, manage risk properly."
+        f"Risk Note: High-speed pullback alert, manage risk properly."
     )
 
 
@@ -940,7 +937,7 @@ def register_active_trade(active_trades, signal):
 
 
 def main():
-    log.info("Running Master SMC & Rapid Momentum Bot v5.8 (Balanced Ignition & Bigger TPs)")
+    log.info("Running Master SMC & Rapid Momentum Bot v5.9 (Dual-Side Pullback & Big TPs)")
     if not TOKEN or not CHAT_ID:
         log.warning("Telegram credentials not set (TOKEN=%s, CHAT_ID=%s)", bool(TOKEN), bool(CHAT_ID))
 

@@ -15,7 +15,7 @@
     "side": "SHORT",
     "entry": 0.1454,
     "tp1": 0.14476633290622662,
-    "be_alerted": false
+    "be_alerted": true
   },
   "BTCUSDT": {
     "side": "SHORT",

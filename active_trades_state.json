@@ -19,9 +19,9 @@
   },
   "BTCUSDT": {
     "side": "SHORT",
-    "entry": 59205.9,
-    "tp1": 58969.24836353597,
-    "be_alerted": true
+    "entry": 59548.2,
+    "tp1": 58957.87130489692,
+    "be_alerted": false
   },
   "EVAAUSDT": {
     "side": "SHORT",
@@ -45,6 +45,12 @@
     "side": "LONG",
     "entry": 0.799,
     "tp1": 0.84595203301438,
+    "be_alerted": false
+  },
+  "XRPUSDT": {
+    "side": "SHORT",
+    "entry": 0.9403,
+    "tp1": 0.9305216795715947,
     "be_alerted": false
   }
 }

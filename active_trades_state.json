@@ -51,7 +51,7 @@
     "side": "SHORT",
     "entry": 0.9403,
     "tp1": 0.9305216795715947,
-    "be_alerted": false
+    "be_alerted": true
   },
   "ETHUSDT": {
     "side": "SHORT",

@@ -25,9 +25,9 @@
   },
   "EVAAUSDT": {
     "side": "SHORT",
-    "entry": 2.3568,
-    "tp1": 2.1853682559014094,
-    "be_alerted": true
+    "entry": 3.3794,
+    "tp1": 2.834318986987608,
+    "be_alerted": false
   },
   "WLFIUSDT": {
     "side": "SHORT",

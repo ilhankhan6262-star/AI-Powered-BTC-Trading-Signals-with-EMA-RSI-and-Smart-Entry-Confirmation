@@ -11,8 +11,8 @@ import numpy as np
 
 
 # ============================================================
-# MASTER GOLD + TOP 10 CRYPTO SMC & RAPID MOMENTUM BOT v5.7
-# (Early Ignition, Anti-Trap Filter, Safe SL & 3-TP Targets)
+# MASTER GOLD + TOP 10 CRYPTO SMC & RAPID MOMENTUM BOT v5.8
+# (Balanced Early Ignition, Anti-Trap Filter & Bigger TP1/TP2/TP3)
 # Bitget USDT-M Futures
 # 4H / 1H / 15M / 5M / 30M / 2H
 # ALERT ONLY - NO AUTOMATIC TRADING
@@ -64,19 +64,19 @@ RETRIES = 4
 # SIGNAL QUALITY & ANTI-TRAP SETTINGS
 # ============================================================
 
-MIN_SCORE = int(os.getenv("MIN_SCORE", "9"))
+MIN_SCORE = int(os.getenv("MIN_SCORE", "8"))
 MIN_ADX = 14.0
 
-MIN_BODY_RATIO_R1 = 0.36
-MIN_VOLUME_RATIO_R1 = 1.00
-MIN_BODY_ATR_R1 = 0.25
+MIN_BODY_RATIO_R1 = 0.34
+MIN_VOLUME_RATIO_R1 = 0.92
+MIN_BODY_ATR_R1 = 0.24
 
-MIN_BODY_RATIO_R2 = 0.55
+MIN_BODY_RATIO_R2 = 0.52
 MIN_BODY_ATR_R2 = 0.45
-MIN_VOLUME_RATIO_R2 = 1.20
+MIN_VOLUME_RATIO_R2 = 1.15
 
-# Volatility Filter (blocks flat/choppy squeeze)
-MIN_VOLATILITY_EXPANSION = float(os.getenv("MIN_VOLATILITY_EXPANSION", "1.15"))
+# Balanced Volatility Filter
+MIN_VOLATILITY_EXPANSION = float(os.getenv("MIN_VOLATILITY_EXPANSION", "1.06"))
 
 # Anti-Trap Opposite Wick Threshold (0.45 = 45% of total candle range)
 MAX_OPPOSITE_WICK_RATIO = float(os.getenv("MAX_OPPOSITE_WICK_RATIO", "0.45"))
@@ -87,24 +87,24 @@ MIN_SL_PCT = float(os.getenv("MIN_SL_PCT", "0.0022"))
 
 
 # ============================================================
-# RAPID MOMENTUM SYSTEM SETTINGS (EARLY IGNITION + ANTI-TRAP)
+# RAPID MOMENTUM SYSTEM SETTINGS (BALANCED EARLY IGNITION)
 # ============================================================
 
 MOMENTUM_THRESHOLDS = {
-    "30M": (6, 0.28),
-    "1H": (12, 0.45),
-    "2H": (24, 0.70),
+    "30M": (6, 0.25),
+    "1H": (12, 0.40),
+    "2H": (24, 0.65),
 }
 
-MIN_MOMENTUM_BODY_RATIO = float(os.getenv("MIN_MOMENTUM_BODY_RATIO", "0.50"))
-MIN_MOMENTUM_VOLUME_RATIO = float(os.getenv("MIN_MOMENTUM_VOLUME_RATIO", "1.35"))
-MAX_MOMENTUM_EXTENSION = float(os.getenv("MAX_MOMENTUM_EXTENSION", "1.50"))
+MIN_MOMENTUM_BODY_RATIO = float(os.getenv("MIN_MOMENTUM_BODY_RATIO", "0.42"))
+MIN_MOMENTUM_VOLUME_RATIO = float(os.getenv("MIN_MOMENTUM_VOLUME_RATIO", "1.15"))
+MAX_MOMENTUM_EXTENSION = float(os.getenv("MAX_MOMENTUM_EXTENSION", "2.20"))
 
-# Early Ignition RSI Windows (avoids late overextended chases)
-LONG_RSI_MIN = 48.0
-LONG_RSI_MAX = 66.0
-SHORT_RSI_MIN = 34.0
-SHORT_RSI_MAX = 52.0
+# Balanced Ignition RSI Windows (catches early drops & rises without late overextension)
+LONG_RSI_MIN = 45.0
+LONG_RSI_MAX = 72.0
+SHORT_RSI_MIN = 22.0
+SHORT_RSI_MAX = 55.0
 
 
 # ============================================================
@@ -172,7 +172,7 @@ log = logging.getLogger("master-smc-momentum-bot")
 SESSION = requests.Session()
 
 SESSION.headers.update({
-    "User-Agent": "Master-SMC-Momentum-Bot/5.7"
+    "User-Agent": "Master-SMC-Momentum-Bot/5.8"
 })
 
 API_LOCK = threading.Lock()
@@ -564,6 +564,7 @@ def candle_confirmation_routes(df, side):
 
 
 def trade_levels(df, side):
+    """SMC levels with expanded TP1 / TP2 / TP3 targets."""
     current = df.iloc[-1]
     entry = float(current.close)
     atr = max(float(current.atr), entry * 0.0005)
@@ -575,9 +576,9 @@ def trade_levels(df, side):
             "area_low": entry - 0.15 * atr,
             "area_high": entry + 0.10 * atr,
             "sl": entry - risk,
-            "tp1": entry + 1.5 * risk,
-            "tp2": entry + 3.0 * risk,
-            "tp3": entry + 4.5 * risk,
+            "tp1": entry + 1.8 * risk,
+            "tp2": entry + 3.5 * risk,
+            "tp3": entry + 5.5 * risk,
         }
 
     return {
@@ -585,14 +586,14 @@ def trade_levels(df, side):
         "area_low": entry - 0.10 * atr,
         "area_high": entry + 0.15 * atr,
         "sl": entry + risk,
-        "tp1": entry - 1.5 * risk,
-        "tp2": entry - 3.0 * risk,
-        "tp3": entry - 4.5 * risk,
+        "tp1": entry - 1.8 * risk,
+        "tp2": entry - 3.5 * risk,
+        "tp3": entry - 5.5 * risk,
     }
 
 
 def momentum_trade_levels(df5, side):
-    """Safe SL outside recent swing + practical TP1/TP2/TP3 for early momentum entries."""
+    """Safe SL outside recent swing + bigger TP1/TP2/TP3 targets for momentum moves."""
     current = df5.iloc[-1]
     entry = float(current.close)
     atr = max(float(current.atr), entry * 0.0005)
@@ -601,30 +602,30 @@ def momentum_trade_levels(df5, side):
     swing_high = float(recent_swing.high.max())
 
     if side == "LONG":
-        raw_sl = min(swing_low - (0.30 * atr), entry - (1.30 * atr))
-        sl = max(raw_sl, entry - (2.00 * atr))
-        risk = max(entry - sl, atr * 0.75)
+        raw_sl = min(swing_low - (0.35 * atr), entry - (1.35 * atr))
+        sl = max(raw_sl, entry - (2.10 * atr))
+        risk = max(entry - sl, atr * 0.80)
         return {
             "entry": entry,
             "area_low": entry - 0.15 * atr,
             "area_high": entry + 0.10 * atr,
             "sl": sl,
-            "tp1": entry + (1.0 * risk),
-            "tp2": entry + (1.8 * risk),
-            "tp3": entry + (3.0 * risk),
+            "tp1": entry + (1.4 * risk),
+            "tp2": entry + (2.6 * risk),
+            "tp3": entry + (4.2 * risk),
         }
 
-    raw_sl = max(swing_high + (0.30 * atr), entry + (1.30 * atr))
-    sl = min(raw_sl, entry + (2.00 * atr))
-    risk = max(sl - entry, atr * 0.75)
+    raw_sl = max(swing_high + (0.35 * atr), entry + (1.35 * atr))
+    sl = min(raw_sl, entry + (2.10 * atr))
+    risk = max(sl - entry, atr * 0.80)
     return {
         "entry": entry,
         "area_low": entry - 0.10 * atr,
         "area_high": entry + 0.15 * atr,
         "sl": sl,
-        "tp1": entry - (1.0 * risk),
-        "tp2": entry - (1.8 * risk),
-        "tp3": entry - (3.0 * risk),
+        "tp1": entry - (1.4 * risk),
+        "tp2": entry - (2.6 * risk),
+        "tp3": entry - (4.2 * risk),
     }
 
 
@@ -717,7 +718,7 @@ def analyze_symbol_smc(symbol, d4, d1, d15, d5, funding_rate):
 
 
 # ============================================================
-# ANALYZE SYMBOL: RAPID MOMENTUM SYSTEM (EARLY IGNITION)
+# ANALYZE SYMBOL: RAPID MOMENTUM SYSTEM (BALANCED IGNITION)
 # ============================================================
 
 def analyze_symbol_momentum(symbol, d4, d1, d5, funding_rate):
@@ -735,13 +736,22 @@ def analyze_symbol_momentum(symbol, d4, d1, d5, funding_rate):
 
         price = float(current.close)
         open_p = float(current.open)
+        prev_close = float(prev.close)
         prev_high = float(prev.high)
         prev_low = float(prev.low)
         rsi = float(current.rsi)
 
-        # Early Ignition: move starts now on latest 5m candle (not late after multi-bar dump/pump)
-        long_ignition = (price > open_p) and (price > prev_high) and (LONG_RSI_MIN <= rsi <= LONG_RSI_MAX)
-        short_ignition = (price < open_p) and (price < prev_low) and (SHORT_RSI_MIN <= rsi <= SHORT_RSI_MAX)
+        # Balanced early ignition: catches breakout or continuation start without missing drops
+        long_ignition = (
+            (price > open_p)
+            and (price > prev_high or price > prev_close)
+            and (LONG_RSI_MIN <= rsi <= LONG_RSI_MAX)
+        )
+        short_ignition = (
+            (price < open_p)
+            and (price < prev_low or price < prev_close)
+            and (SHORT_RSI_MIN <= rsi <= SHORT_RSI_MAX)
+        )
 
         if not long_ignition and not short_ignition:
             return None
@@ -790,7 +800,7 @@ def analyze_symbol_momentum(symbol, d4, d1, d5, funding_rate):
             "adx5": float(current.adx),
             "volume_ratio5": float(current.volume_ratio),
             "extension_atr": extension,
-            "confirmation": "Early 5M Ignition + Anti-Trap + 30M/1H Aligned",
+            "confirmation": "Balanced 5M Ignition + Anti-Trap + 30M/1H Aligned",
             "funding_rate": funding_rate,
         }
     except Exception as exc:
@@ -873,8 +883,8 @@ def build_momentum_message(signal):
         f"Entry: {fmt(signal['entry'])}\n"
         f"Stop Loss: {fmt(signal['sl'])} (Safe swing + ATR buffer)\n"
         f"TP1: {fmt(signal['tp1'])}\n"
-        f"TP2: {fmt(signal['tp2'])}\n"
-        f"TP3: {fmt(signal['tp3'])}\n\n"
+        f"TP2: {fmt(signal['tp2'])} (Extended Target)\n"
+        f"TP3: {fmt(signal['tp3'])} (Big Move Target)\n\n"
         f"Volume Expansion: x{signal['volume_ratio5']:.2f}\n"
         f"Funding Rate: {signal['funding_rate']*100:.4f}%\n"
         f"Confirmation: {signal['confirmation']}\n\n"
@@ -930,7 +940,7 @@ def register_active_trade(active_trades, signal):
 
 
 def main():
-    log.info("Running Master SMC & Rapid Momentum Bot v5.7 (Early Ignition & Anti-Trap)")
+    log.info("Running Master SMC & Rapid Momentum Bot v5.8 (Balanced Ignition & Bigger TPs)")
     if not TOKEN or not CHAT_ID:
         log.warning("Telegram credentials not set (TOKEN=%s, CHAT_ID=%s)", bool(TOKEN), bool(CHAT_ID))
 

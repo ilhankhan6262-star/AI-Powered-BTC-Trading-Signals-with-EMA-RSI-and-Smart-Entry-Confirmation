@@ -27,7 +27,7 @@
     "side": "SHORT",
     "entry": 2.3568,
     "tp1": 2.1853682559014094,
-    "be_alerted": false
+    "be_alerted": true
   },
   "WLFIUSDT": {
     "side": "SHORT",

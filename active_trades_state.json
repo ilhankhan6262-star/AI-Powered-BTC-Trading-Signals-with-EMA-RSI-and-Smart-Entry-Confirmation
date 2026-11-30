@@ -22,7 +22,7 @@
     "side": "SHORT",
     "entry": 59402.7,
     "tp1": 58920.33655965254,
-    "be_alerted": false
+    "be_alerted": true
   },
   "EVAAUSDT": {
     "engine": "SMC",

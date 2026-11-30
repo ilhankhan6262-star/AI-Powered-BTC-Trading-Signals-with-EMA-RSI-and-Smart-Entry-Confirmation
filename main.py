@@ -11,8 +11,8 @@ import numpy as np
 
 
 # ============================================================
-# MASTER GOLD + TOP 10 CRYPTO MULTI-SETUP BOT v6.1.1
-# (Market Regime Classifier + Trend, Dual-Side Pullback,
+# MASTER GOLD + TOP 10 CRYPTO MULTI-SETUP BOT v6.2
+# (Market Regime Classifier + Trend, HTF-Aligned Pullback,
 #  Breakout & SMC Liquidity Sweep Engines)
 # Bitget USDT-M Futures
 # 4H / 1H / 15M / 5M
@@ -48,6 +48,7 @@ CANDLE_LIMIT = 300
 
 MAX_WORKERS = max(1, int(os.getenv("MAX_WORKERS", "2")))
 API_INTERVAL = float(os.getenv("API_MIN_INTERVAL", "0.35"))
+DIRECTION_COOLDOWN_SEC = int(os.getenv("DIRECTION_COOLDOWN_SEC", "3600"))
 
 TIMEOUT = 20
 RETRIES = 4
@@ -79,11 +80,11 @@ MIN_BREAKOUT_VOLUME_RATIO = float(os.getenv("MIN_BREAKOUT_VOLUME_RATIO", "1.25")
 MIN_SMC_BODY_RATIO = float(os.getenv("MIN_SMC_BODY_RATIO", "0.36"))
 MIN_SMC_VOLUME_RATIO = float(os.getenv("MIN_SMC_VOLUME_RATIO", "0.92"))
 
-# Pullback RSI windows (Dual-side retracement bounce & rejection)
+# Pullback RSI windows
 LONG_PULLBACK_RSI_MIN = 25.0
-LONG_PULLBACK_RSI_MAX = 68.0
-SHORT_PULLBACK_RSI_MIN = 32.0
-SHORT_PULLBACK_RSI_MAX = 76.0
+LONG_PULLBACK_RSI_MAX = 65.0
+SHORT_PULLBACK_RSI_MIN = 35.0
+SHORT_PULLBACK_RSI_MAX = 75.0
 
 # Market structure settings
 PIVOT_LEFT = 3
@@ -144,7 +145,7 @@ logging.basicConfig(
 log = logging.getLogger("master-multi-setup-bot")
 
 SESSION = requests.Session()
-SESSION.headers.update({"User-Agent": "Master-Multi-Setup-Bot/6.1.1"})
+SESSION.headers.update({"User-Agent": "Master-Multi-Setup-Bot/6.2"})
 
 API_LOCK = threading.Lock()
 LAST_API_CALL = 0.0
@@ -688,8 +689,18 @@ def evaluate_pullback_engine(symbol, d1, d5, regime_info, funding_rate, reasons)
     trend4 = regime_info["trend4"]
     trend1 = regime_info["trend1"]
 
-    bullish_context = (trend4 == "BULLISH" or trend1 == "BULLISH") and (h1_change <= 1.2)
-    bearish_context = (trend4 == "BEARISH" or trend1 == "BEARISH") and (h1_change >= -1.2)
+    bullish_context = (
+        trend4 == "BULLISH"
+        and trend1 == "BULLISH"
+        and (-1.5 <= h1_change <= 1.0)
+        and price > float(d1.iloc[-1].ema50)
+    )
+    bearish_context = (
+        trend4 == "BEARISH"
+        and trend1 in ("BEARISH", "MIXED")
+        and (-1.0 <= h1_change <= 1.5)
+        and price < float(d1.iloc[-1].ema50)
+    )
 
     long_bounce = (
         bullish_context
@@ -731,7 +742,7 @@ def evaluate_pullback_engine(symbol, d1, d5, regime_info, funding_rate, reasons)
         "regime": regime_info["regime"],
         "rsi5": rsi,
         "volume_ratio5": float(c5.volume_ratio),
-        "confirmation": f"5M {label} + Anti-Trap Rejection",
+        "confirmation": f"5M {label} + HTF Trend Aligned",
         "funding_rate": funding_rate,
     }
 
@@ -784,12 +795,22 @@ def evaluate_smc_engine(symbol, d15, d5, regime_info, funding_rate, reasons):
     liquidity = liquidity_analysis(d15)
 
     side = None
-    if liquidity["sweep_low"] or structure["choch_up"] or (regime_info["trend4"] == "BULLISH" and structure["bias"] == "BULLISH"):
-        if float(c15.close) > float(c15.open):
-            side = "LONG"
-    if not side and (liquidity["sweep_high"] or structure["choch_down"] or (regime_info["trend4"] == "BEARISH" and structure["bias"] == "BEARISH")):
-        if float(c15.close) < float(c15.open):
-            side = "SHORT"
+    if (
+        pd_zone["zone"] == "DISCOUNT"
+        and (liquidity["sweep_low"] or structure["choch_up"] or (regime_info["trend4"] == "BULLISH" and structure["bias"] == "BULLISH"))
+        and float(c15.close) > float(c15.open)
+        and float(c5.rsi) <= 66.0
+    ):
+        side = "LONG"
+
+    if (
+        not side
+        and pd_zone["zone"] == "PREMIUM"
+        and (liquidity["sweep_high"] or structure["choch_down"] or (regime_info["trend4"] == "BEARISH" and structure["bias"] == "BEARISH"))
+        and float(c15.close) < float(c15.open)
+        and float(c5.rsi) >= 34.0
+    ):
+        side = "SHORT"
 
     if not side:
         reasons["smc_no_sweep_or_shift"] += 1
@@ -874,7 +895,7 @@ def analyze_symbol_multi_setup(symbol, d4, d1, d15, d5, funding_rate):
 
 
 # ============================================================
-# STATE, BREAK-EVEN TRACKER & TELEGRAM DISPATCH
+# STATE, TP1/TP2/SL/TP3 TRACKER & TELEGRAM DISPATCH
 # ============================================================
 
 def load_state(path):
@@ -898,11 +919,14 @@ def fmt(val):
     return f"{val:,.2f}" if val >= 1000 else f"{val:.5f}".rstrip("0").rstrip(".")
 
 
-def check_active_trades_for_break_even(symbol, current_price, active_trades_state):
+def check_active_trades_for_break_even(symbol, candle_high, candle_low, close_price, active_trades_state):
     alerts = []
     changed = False
-    if current_price <= 0 or not isinstance(active_trades_state, dict):
+    if close_price <= 0 or not isinstance(active_trades_state, dict):
         return alerts, changed
+
+    high_p = candle_high if candle_high > 0 else close_price
+    low_p = candle_low if candle_low > 0 else close_price
 
     matching_keys = [
         k for k, v in active_trades_state.items()
@@ -914,36 +938,76 @@ def check_active_trades_for_break_even(symbol, current_price, active_trades_stat
         side = trade.get("side")
         entry = float(trade.get("entry", 0) or 0)
         tp1 = float(trade.get("tp1", 0) or 0)
+        tp2 = float(trade.get("tp2", 0) or 0)
         tp3 = float(trade.get("tp3", 0) or 0)
         sl = float(trade.get("sl", 0) or 0)
         be_alerted = bool(trade.get("be_alerted", False))
+        tp2_alerted = bool(trade.get("tp2_alerted", False))
 
         if side not in ("LONG", "SHORT") or entry <= 0:
             continue
 
-        hit_sl = (side == "LONG" and sl > 0 and current_price <= sl) or (
-            side == "SHORT" and sl > 0 and current_price >= sl
+        hit_sl = (side == "LONG" and sl > 0 and low_p <= sl) or (
+            side == "SHORT" and sl > 0 and high_p >= sl
         )
-        hit_tp3 = (side == "LONG" and tp3 > 0 and current_price >= tp3) or (
-            side == "SHORT" and tp3 > 0 and current_price <= tp3
+        hit_tp3 = (side == "LONG" and tp3 > 0 and high_p >= tp3) or (
+            side == "SHORT" and tp3 > 0 and low_p <= tp3
         )
-        if hit_sl or hit_tp3:
+
+        if hit_sl:
             del active_trades_state[key]
             changed = True
+            alerts.append(
+                f"🛑 STOP LOSS HIT ALERT!\n\n"
+                f"Coin: {symbol} ({side} | {trade.get('engine', 'TRADE')})\n"
+                f"Entry Price was: {fmt(entry)}\n"
+                f"Stop Loss Level: {fmt(sl)}\n"
+                f"Current Price: {fmt(close_price)}\n\n"
+                f"👉 Trade closed cleanly. Wait for fresh high-probability setup."
+            )
             continue
 
-        if not be_alerted and tp1 > 0:
-            hit_tp1 = (side == "LONG" and current_price >= tp1) or (side == "SHORT" and current_price <= tp1)
-            if hit_tp1:
-                trade["be_alerted"] = True
-                changed = True
-                alerts.append(
-                    f"🔔 BREAK-EVEN / TAKE-PROFIT 1 ALERT!\n\n"
-                    f"Coin: {symbol} ({side} | {trade.get('engine', 'TRADE')})\n"
-                    f"Entry Price was: {fmt(entry)}\n"
-                    f"TP1 Reached at: {fmt(current_price)}\n\n"
-                    f"👉 Action: Move Stop Loss to Entry Price (Zero Risk) and secure partial profits! Riding to TP2 & TP3."
-                )
+        if hit_tp3:
+            del active_trades_state[key]
+            changed = True
+            alerts.append(
+                f"🏆 TAKE-PROFIT 3 (FINAL TARGET) HIT!\n\n"
+                f"Coin: {symbol} ({side} | {trade.get('engine', 'TRADE')})\n"
+                f"Entry Price was: {fmt(entry)}\n"
+                f"TP3 Target: {fmt(tp3)}\n"
+                f"Current Price: {fmt(close_price)}\n\n"
+                f"👉 All targets achieved! Trade cycle completed."
+            )
+            continue
+
+        hit_tp1 = tp1 > 0 and (
+            (side == "LONG" and high_p >= tp1) or (side == "SHORT" and low_p <= tp1)
+        )
+        hit_tp2 = tp2 > 0 and (
+            (side == "LONG" and high_p >= tp2) or (side == "SHORT" and low_p <= tp2)
+        )
+
+        if not tp2_alerted and hit_tp2:
+            trade["tp2_alerted"] = True
+            trade["be_alerted"] = True
+            changed = True
+            alerts.append(
+                f"🎯 TAKE-PROFIT 2 ALERT!\n\n"
+                f"Coin: {symbol} ({side} | {trade.get('engine', 'TRADE')})\n"
+                f"Entry Price was: {fmt(entry)}\n"
+                f"TP2 Target: {fmt(tp2)} (Current: {fmt(close_price)})\n\n"
+                f"👉 Action: Book more profit and trail Stop Loss to TP1! Riding final portion to TP3."
+            )
+        elif not be_alerted and hit_tp1:
+            trade["be_alerted"] = True
+            changed = True
+            alerts.append(
+                f"🔔 BREAK-EVEN / TAKE-PROFIT 1 ALERT!\n\n"
+                f"Coin: {symbol} ({side} | {trade.get('engine', 'TRADE')})\n"
+                f"Entry Price was: {fmt(entry)}\n"
+                f"TP1 Target: {fmt(tp1)} (Current: {fmt(close_price)})\n\n"
+                f"👉 Action: Move Stop Loss to Entry Price (Zero Risk) and secure partial profits! Riding to TP2 & TP3."
+            )
 
     return alerts, changed
 
@@ -1001,11 +1065,16 @@ def process_symbol(symbol, funding_map):
 
         fr = funding_map.get(symbol, 0.0)
         signals, reasons = analyze_symbol_multi_setup(symbol, d4, d1, d15, d5, fr)
-        current_price = float(d5.iloc[-1].close)
-        return symbol, signals, reasons, current_price
+        c5 = d5.iloc[-1]
+        price_info = {
+            "high": float(c5.high),
+            "low": float(c5.low),
+            "close": float(c5.close),
+        }
+        return symbol, signals, reasons, price_info
     except Exception as exc:
         log.warning("Failed processing %s: %s", symbol, exc)
-        return symbol, [], {}, 0.0
+        return symbol, [], {}, {"high": 0.0, "low": 0.0, "close": 0.0}
 
 
 def register_active_trade(active_trades, signal):
@@ -1018,14 +1087,22 @@ def register_active_trade(active_trades, signal):
         "entry": signal["entry"],
         "sl": signal["sl"],
         "tp1": signal["tp1"],
+        "tp2": signal["tp2"],
         "tp3": signal["tp3"],
         "be_alerted": False,
+        "tp2_alerted": False,
     }
     return True
 
 
+def is_in_direction_cooldown(cooldowns, symbol, side, now_ts):
+    dir_key = f"{symbol}:{side}"
+    last_ts = int(cooldowns.get(dir_key, 0) or 0)
+    return (now_ts - last_ts) < DIRECTION_COOLDOWN_SEC
+
+
 def main():
-    log.info("Running Master SMC & Multi-Regime Bot v6.1.1 (Trend, Pullback, Breakout & SMC)")
+    log.info("Running Master SMC & Multi-Regime Bot v6.2 (Trend, Pullback, Breakout & SMC)")
     if not TOKEN or not CHAT_ID:
         log.warning("Telegram credentials not set (TOKEN=%s, CHAT_ID=%s)", bool(TOKEN), bool(CHAT_ID))
 
@@ -1041,21 +1118,29 @@ def main():
     smc_state = load_state(STATE_FILE)
     mom_state = load_state(MOMENTUM_STATE_FILE)
     active_trades = load_state(ACTIVE_TRADES_FILE)
+    dir_cooldowns = active_trades.get("_direction_cooldowns", {})
+    if not isinstance(dir_cooldowns, dict):
+        dir_cooldowns = {}
 
+    now_ts = int(time.time())
     all_signals = []
     total_reasons = {}
 
     with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
         futures = {pool.submit(process_symbol, s, funding_map): s for s in symbols}
         for f in as_completed(futures):
-            symbol, sigs, reasons, current_price = f.result()
+            symbol, sigs, reasons, price_info = f.result()
 
             for k, v in reasons.items():
                 total_reasons[k] = total_reasons.get(k, 0) + v
 
-            if current_price > 0:
+            close_p = float(price_info.get("close", 0.0) or 0.0)
+            high_p = float(price_info.get("high", close_p) or close_p)
+            low_p = float(price_info.get("low", close_p) or close_p)
+
+            if close_p > 0:
                 be_alerts, trades_changed = check_active_trades_for_break_even(
-                    symbol, current_price, active_trades
+                    symbol, high_p, low_p, close_p, active_trades
                 )
                 for alert in be_alerts:
                     if send_telegram(alert):
@@ -1068,6 +1153,7 @@ def main():
     sent_count = 0
     smc_count = 0
     mom_count = 0
+    cooldown_changed = False
 
     for signal in all_signals:
         eng = signal["engine"]
@@ -1083,6 +1169,10 @@ def main():
             log.info("Skipping duplicate %s signal for %s %s on candle %s", eng, sym, side, ts)
             continue
 
+        if is_in_direction_cooldown(dir_cooldowns, sym, side, now_ts):
+            log.info("Skipping %s %s %s due to active direction cooldown (%ds)", eng, sym, side, DIRECTION_COOLDOWN_SEC)
+            continue
+
         if send_telegram(build_signal_message(signal)):
             sent_count += 1
             if eng == "SMC":
@@ -1091,14 +1181,20 @@ def main():
                 mom_count += 1
             state_store[key] = ts
             save_state(state_store, state_path)
-            if register_active_trade(active_trades, signal):
-                save_state(active_trades, ACTIVE_TRADES_FILE)
+            dir_cooldowns[f"{sym}:{side}"] = now_ts
+            cooldown_changed = True
+            register_active_trade(active_trades, signal)
+            active_trades["_direction_cooldowns"] = dir_cooldowns
+            save_state(active_trades, ACTIVE_TRADES_FILE)
             log.info(
                 "Signal dispatched -> %s | %s %s | Entry=%s SL=%s TP1=%s TP2=%s TP3=%s",
                 eng, sym, side,
                 fmt(signal["entry"]), fmt(signal["sl"]),
                 fmt(signal["tp1"]), fmt(signal["tp2"]), fmt(signal["tp3"]),
             )
+        elif cooldown_changed:
+            active_trades["_direction_cooldowns"] = dir_cooldowns
+            save_state(active_trades, ACTIVE_TRADES_FILE)
 
     active_skips = {k: v for k, v in total_reasons.items() if v > 0}
     log.info(

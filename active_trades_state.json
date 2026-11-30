@@ -10,7 +10,7 @@
     "side": "SHORT",
     "entry": 760.11,
     "tp1": 753.8703220645928,
-    "be_alerted": false
+    "be_alerted": true
   },
   "ADAUSDT": {
     "side": "SHORT",
@@ -72,16 +72,6 @@
     "side": "SHORT",
     "entry": 0.010786,
     "tp1": 0.007422751267814255,
-    "be_alerted": false
-  },
-  "SMC:DOGEUSDT:LONG:1796024700000": {
-    "symbol": "DOGEUSDT",
-    "engine": "SMC",
-    "side": "LONG",
-    "entry": 0.05798,
-    "sl": 0.057794507969936126,
-    "tp1": 0.058313885654114966,
-    "tp3": 0.05900020616535129,
     "be_alerted": false
   },
   "PULLBACK:ADAUSDT:SHORT:1796025900000": {

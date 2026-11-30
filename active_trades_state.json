@@ -59,7 +59,7 @@
     "side": "SHORT",
     "entry": 1639.99,
     "tp1": 1624.7072744366405,
-    "be_alerted": false
+    "be_alerted": true
   },
   "XAUUSDT": {
     "side": "SHORT",

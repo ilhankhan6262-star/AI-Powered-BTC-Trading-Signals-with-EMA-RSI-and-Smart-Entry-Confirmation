@@ -58,5 +58,11 @@
     "entry": 1639.99,
     "tp1": 1624.7072744366405,
     "be_alerted": false
+  },
+  "XAUUSDT": {
+    "side": "SHORT",
+    "entry": 3688.34,
+    "tp1": 3663.45997624228,
+    "be_alerted": false
   }
 }

@@ -112,7 +112,7 @@
     "sl": 0.057292098311580386,
     "tp1": 0.0578622721949455,
     "tp3": 0.058432446078310614,
-    "be_alerted": false
+    "be_alerted": true
   },
   "PULLBACK:HYPEUSDT:LONG:1796030100000": {
     "symbol": "HYPEUSDT",
@@ -122,6 +122,26 @@
     "sl": 66.15368375693305,
     "tp1": 66.90191111598703,
     "tp3": 67.65013847504102,
+    "be_alerted": false
+  },
+  "SMC:XRPUSDT:SHORT:1796031900000": {
+    "symbol": "XRPUSDT",
+    "engine": "SMC",
+    "side": "SHORT",
+    "entry": 0.9357,
+    "sl": 0.9385502519417893,
+    "tp1": 0.9305695465047792,
+    "tp3": 0.9200236143201586,
+    "be_alerted": false
+  },
+  "SMC:ADAUSDT:SHORT:1796031900000": {
+    "symbol": "ADAUSDT",
+    "engine": "SMC",
+    "side": "SHORT",
+    "entry": 0.1439,
+    "sl": 0.14440657273095744,
+    "tp1": 0.1429881690842766,
+    "tp3": 0.14111384997973406,
     "be_alerted": false
   }
 }

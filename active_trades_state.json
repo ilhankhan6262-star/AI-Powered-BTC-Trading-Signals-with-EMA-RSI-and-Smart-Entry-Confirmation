@@ -178,7 +178,7 @@
     "tp1": 0.9317431336408359,
     "tp2": 0.9274686210568636,
     "tp3": 0.9219117546976995,
-    "be_alerted": false,
+    "be_alerted": true,
     "tp2_alerted": false
   }
 }

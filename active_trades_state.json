@@ -149,18 +149,6 @@
     "be_alerted": true,
     "tp2_alerted": true
   },
-  "TREND:ADAUSDT:SHORT:1796050800000": {
-    "symbol": "ADAUSDT",
-    "engine": "TREND",
-    "side": "SHORT",
-    "entry": 0.1432,
-    "sl": 0.1442886521415933,
-    "tp1": 0.14124042614513202,
-    "tp2": 0.1397163131469014,
-    "tp3": 0.13775673929203341,
-    "be_alerted": false,
-    "tp2_alerted": false
-  },
   "BREAKOUT:EVAAUSDT:LONG:1796052900000": {
     "symbol": "EVAAUSDT",
     "engine": "BREAKOUT",

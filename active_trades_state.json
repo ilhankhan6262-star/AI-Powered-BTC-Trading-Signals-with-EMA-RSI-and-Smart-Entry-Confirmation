@@ -142,6 +142,21 @@
     "sl": 94.9046139565016,
     "tp1": 96.61900185654792,
     "tp3": 98.33338975659424,
-    "be_alerted": false
+    "be_alerted": true
+  },
+  "TREND:EVAAUSDT:LONG:1796042100000": {
+    "symbol": "EVAAUSDT",
+    "engine": "TREND",
+    "side": "LONG",
+    "entry": 10.9637,
+    "sl": 10.034370471537855,
+    "tp1": 12.636493151231859,
+    "tp2": 13.937554491078862,
+    "tp3": 15.610347642310721,
+    "be_alerted": false,
+    "tp2_alerted": false
+  },
+  "_direction_cooldowns": {
+    "EVAAUSDT:LONG": 1796042384
   }
 }

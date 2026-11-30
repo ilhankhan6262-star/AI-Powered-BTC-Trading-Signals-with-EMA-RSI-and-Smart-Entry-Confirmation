@@ -103,7 +103,7 @@
     "tp2": 58383.58762781592,
     "tp3": 57814.27441846237,
     "be_alerted": true,
-    "tp2_alerted": false
+    "tp2_alerted": true
   },
   "PULLBACK:XRPUSDT:SHORT:1796045400000": {
     "symbol": "XRPUSDT",

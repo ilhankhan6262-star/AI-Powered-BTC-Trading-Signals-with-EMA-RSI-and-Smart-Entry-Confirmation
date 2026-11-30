@@ -114,16 +114,6 @@
     "tp3": 58223.94083537742,
     "be_alerted": false
   },
-  "BREAKOUT:SOLUSDT:SHORT:1796039700000": {
-    "symbol": "SOLUSDT",
-    "engine": "BREAKOUT",
-    "side": "SHORT",
-    "entry": 70.983,
-    "sl": 71.34658814159651,
-    "tp1": 70.4012589734456,
-    "tp3": 69.34685336281572,
-    "be_alerted": false
-  },
   "TREND:ADAUSDT:SHORT:1796039700000": {
     "symbol": "ADAUSDT",
     "engine": "TREND",

@@ -16,7 +16,7 @@
     "side": "SHORT",
     "entry": 0.1444,
     "tp1": 0.14314886646493327,
-    "be_alerted": false
+    "be_alerted": true
   },
   "BTCUSDT": {
     "side": "SHORT",
@@ -138,7 +138,10 @@
   },
   "_direction_cooldowns": {
     "EVAAUSDT:LONG": 1796042384,
-    "ADAUSDT:SHORT": 1796044080
+    "ADAUSDT:SHORT": 1796044080,
+    "XAUUSDT:SHORT": 1796045703,
+    "BTCUSDT:SHORT": 1796045703,
+    "XRPUSDT:SHORT": 1796045703
   },
   "TREND:ADAUSDT:SHORT:1796043600000": {
     "symbol": "ADAUSDT",
@@ -149,6 +152,42 @@
     "tp1": 0.14204570165595884,
     "tp2": 0.14075902516614902,
     "tp3": 0.13910472682210787,
+    "be_alerted": false,
+    "tp2_alerted": false
+  },
+  "BREAKOUT:XAUUSDT:SHORT:1796045400000": {
+    "symbol": "XAUUSDT",
+    "engine": "BREAKOUT",
+    "side": "SHORT",
+    "entry": 3633.91,
+    "sl": 3644.956545897022,
+    "tp1": 3616.2355265647648,
+    "tp2": 3601.8750168986357,
+    "tp3": 3584.2005434634007,
+    "be_alerted": false,
+    "tp2_alerted": false
+  },
+  "TREND:BTCUSDT:SHORT:1796045400000": {
+    "symbol": "BTCUSDT",
+    "engine": "TREND",
+    "side": "SHORT",
+    "entry": 59395.7,
+    "sl": 59711.98511630752,
+    "tp1": 58826.38679064645,
+    "tp2": 58383.58762781592,
+    "tp3": 57814.27441846237,
+    "be_alerted": false,
+    "tp2_alerted": false
+  },
+  "PULLBACK:XRPUSDT:SHORT:1796045400000": {
+    "symbol": "XRPUSDT",
+    "engine": "PULLBACK",
+    "side": "SHORT",
+    "entry": 0.9373,
+    "sl": 0.9415745125839724,
+    "tp1": 0.9317431336408359,
+    "tp2": 0.9274686210568636,
+    "tp3": 0.9219117546976995,
     "be_alerted": false,
     "tp2_alerted": false
   }

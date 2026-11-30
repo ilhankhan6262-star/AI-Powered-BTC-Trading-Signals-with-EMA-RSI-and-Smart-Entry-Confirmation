@@ -29,7 +29,7 @@
     "side": "LONG",
     "entry": 12.9288,
     "tp1": 14.105051435836867,
-    "be_alerted": false
+    "be_alerted": true
   },
   "WLFIUSDT": {
     "side": "SHORT",
@@ -102,7 +102,7 @@
     "sl": 0.1444411135769382,
     "tp1": 0.14236599556151122,
     "tp3": 0.13999443211530896,
-    "be_alerted": false
+    "be_alerted": true
   },
   "TREND:EVAAUSDT:LONG:1796042100000": {
     "symbol": "EVAAUSDT",
@@ -114,10 +114,10 @@
     "tp2": 13.937554491078862,
     "tp3": 15.610347642310721,
     "be_alerted": true,
-    "tp2_alerted": false
+    "tp2_alerted": true
   },
   "_direction_cooldowns": {
-    "EVAAUSDT:LONG": 1796042384,
+    "EVAAUSDT:LONG": 1796053212,
     "ADAUSDT:SHORT": 1796051119,
     "XAUUSDT:SHORT": 1796045703,
     "BTCUSDT:SHORT": 1796045703,
@@ -146,7 +146,7 @@
     "tp1": 58826.38679064645,
     "tp2": 58383.58762781592,
     "tp3": 57814.27441846237,
-    "be_alerted": false,
+    "be_alerted": true,
     "tp2_alerted": false
   },
   "PULLBACK:XRPUSDT:SHORT:1796045400000": {
@@ -159,31 +159,7 @@
     "tp2": 0.9274686210568636,
     "tp3": 0.9219117546976995,
     "be_alerted": true,
-    "tp2_alerted": false
-  },
-  "SMC:ETHUSDT:LONG:1796048100000": {
-    "symbol": "ETHUSDT",
-    "engine": "SMC",
-    "side": "LONG",
-    "entry": 1639.54,
-    "sl": 1631.2855816547574,
-    "tp1": 1654.3979530214367,
-    "tp2": 1668.430464208349,
-    "tp3": 1684.939300898834,
-    "be_alerted": false,
-    "tp2_alerted": false
-  },
-  "SMC:ADAUSDT:LONG:1796048100000": {
-    "symbol": "ADAUSDT",
-    "engine": "SMC",
-    "side": "LONG",
-    "entry": 0.143,
-    "sl": 0.14233523051146338,
-    "tp1": 0.1441965850793659,
-    "tp2": 0.14532669320987812,
-    "tp3": 0.14665623218695134,
-    "be_alerted": false,
-    "tp2_alerted": false
+    "tp2_alerted": true
   },
   "TREND:ADAUSDT:SHORT:1796050800000": {
     "symbol": "ADAUSDT",
@@ -194,6 +170,18 @@
     "tp1": 0.14124042614513202,
     "tp2": 0.1397163131469014,
     "tp3": 0.13775673929203341,
+    "be_alerted": false,
+    "tp2_alerted": false
+  },
+  "BREAKOUT:EVAAUSDT:LONG:1796052900000": {
+    "symbol": "EVAAUSDT",
+    "engine": "BREAKOUT",
+    "side": "LONG",
+    "entry": 14.758,
+    "sl": 13.358316974783033,
+    "tp1": 16.997492840347146,
+    "tp2": 18.8170807731292,
+    "tp3": 21.056573613476345,
     "be_alerted": false,
     "tp2_alerted": false
   }

@@ -84,16 +84,6 @@
     "tp3": 0.14294385464435386,
     "be_alerted": true
   },
-  "PULLBACK:SOLUSDT:LONG:1796030100000": {
-    "symbol": "SOLUSDT",
-    "engine": "PULLBACK",
-    "side": "LONG",
-    "entry": 71.527,
-    "sl": 71.20703480730108,
-    "tp1": 71.94295475050859,
-    "tp3": 72.6788746937161,
-    "be_alerted": false
-  },
   "PULLBACK:DOGEUSDT:LONG:1796030100000": {
     "symbol": "DOGEUSDT",
     "engine": "PULLBACK",
@@ -114,14 +104,44 @@
     "tp3": 67.65013847504102,
     "be_alerted": false
   },
-  "SMC:ANTUSDT:LONG:1796035500000": {
+  "TREND:BTCUSDT:SHORT:1796039700000": {
+    "symbol": "BTCUSDT",
+    "engine": "TREND",
+    "side": "SHORT",
+    "entry": 59351.5,
+    "sl": 59577.011832924516,
+    "tp1": 58945.578700735874,
+    "tp3": 58223.94083537742,
+    "be_alerted": false
+  },
+  "BREAKOUT:SOLUSDT:SHORT:1796039700000": {
+    "symbol": "SOLUSDT",
+    "engine": "BREAKOUT",
+    "side": "SHORT",
+    "entry": 70.983,
+    "sl": 71.34658814159651,
+    "tp1": 70.4012589734456,
+    "tp3": 69.34685336281572,
+    "be_alerted": false
+  },
+  "TREND:ADAUSDT:SHORT:1796039700000": {
+    "symbol": "ADAUSDT",
+    "engine": "TREND",
+    "side": "SHORT",
+    "entry": 0.1437,
+    "sl": 0.1444411135769382,
+    "tp1": 0.14236599556151122,
+    "tp3": 0.13999443211530896,
+    "be_alerted": false
+  },
+  "PULLBACK:ANTUSDT:LONG:1796039700000": {
     "symbol": "ANTUSDT",
-    "engine": "SMC",
+    "engine": "PULLBACK",
     "side": "LONG",
-    "entry": 97.32,
-    "sl": 96.48230424901763,
-    "tp1": 98.82785235176824,
-    "tp3": 101.92732663040299,
+    "entry": 95.65,
+    "sl": 94.9046139565016,
+    "tp1": 96.61900185654792,
+    "tp3": 98.33338975659424,
     "be_alerted": false
   }
 }

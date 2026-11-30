@@ -105,18 +105,6 @@
     "be_alerted": true,
     "tp2_alerted": true
   },
-  "PULLBACK:XRPUSDT:SHORT:1796045400000": {
-    "symbol": "XRPUSDT",
-    "engine": "PULLBACK",
-    "side": "SHORT",
-    "entry": 0.9373,
-    "sl": 0.9415745125839724,
-    "tp1": 0.9317431336408359,
-    "tp2": 0.9274686210568636,
-    "tp3": 0.9219117546976995,
-    "be_alerted": true,
-    "tp2_alerted": true
-  },
   "BREAKOUT:EVAAUSDT:LONG:1796052900000": {
     "symbol": "EVAAUSDT",
     "engine": "BREAKOUT",
@@ -126,18 +114,6 @@
     "tp1": 16.997492840347146,
     "tp2": 18.8170807731292,
     "tp3": 21.056573613476345,
-    "be_alerted": true,
-    "tp2_alerted": false
-  },
-  "PULLBACK:ADAUSDT:SHORT:1796059800000": {
-    "symbol": "ADAUSDT",
-    "engine": "PULLBACK",
-    "side": "SHORT",
-    "entry": 0.1441,
-    "sl": 0.14520917038392167,
-    "tp1": 0.14265807850090184,
-    "tp2": 0.14154890811698018,
-    "tp3": 0.140106986617882,
     "be_alerted": true,
     "tp2_alerted": false
   }

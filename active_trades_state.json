@@ -104,16 +104,6 @@
     "tp3": 67.65013847504102,
     "be_alerted": false
   },
-  "TREND:BTCUSDT:SHORT:1796039700000": {
-    "symbol": "BTCUSDT",
-    "engine": "TREND",
-    "side": "SHORT",
-    "entry": 59351.5,
-    "sl": 59577.011832924516,
-    "tp1": 58945.578700735874,
-    "tp3": 58223.94083537742,
-    "be_alerted": false
-  },
   "TREND:ADAUSDT:SHORT:1796039700000": {
     "symbol": "ADAUSDT",
     "engine": "TREND",
@@ -147,6 +137,19 @@
     "tp2_alerted": false
   },
   "_direction_cooldowns": {
-    "EVAAUSDT:LONG": 1796042384
+    "EVAAUSDT:LONG": 1796042384,
+    "ADAUSDT:SHORT": 1796044080
+  },
+  "TREND:ADAUSDT:SHORT:1796043600000": {
+    "symbol": "ADAUSDT",
+    "engine": "TREND",
+    "side": "SHORT",
+    "entry": 0.1437,
+    "sl": 0.14461905463557842,
+    "tp1": 0.14204570165595884,
+    "tp2": 0.14075902516614902,
+    "tp3": 0.13910472682210787,
+    "be_alerted": false,
+    "tp2_alerted": false
   }
 }

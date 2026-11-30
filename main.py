@@ -11,7 +11,7 @@ import numpy as np
 
 
 # ============================================================
-# MASTER GOLD + TOP 10 CRYPTO MULTI-SETUP BOT v6.1
+# MASTER GOLD + TOP 10 CRYPTO MULTI-SETUP BOT v6.1.1
 # (Market Regime Classifier + Trend, Dual-Side Pullback,
 #  Breakout & SMC Liquidity Sweep Engines)
 # Bitget USDT-M Futures
@@ -144,7 +144,7 @@ logging.basicConfig(
 log = logging.getLogger("master-multi-setup-bot")
 
 SESSION = requests.Session()
-SESSION.headers.update({"User-Agent": "Master-Multi-Setup-Bot/6.1"})
+SESSION.headers.update({"User-Agent": "Master-Multi-Setup-Bot/6.1.1"})
 
 API_LOCK = threading.Lock()
 LAST_API_CALL = 0.0
@@ -452,7 +452,9 @@ def market_structure(df):
             event_type = "CHOCH_UP" if bias_before == "BEARISH" else "BOS_UP"
             return {
                 "bos_up": event_type == "BOS_UP",
+                "bos_down": False,
                 "choch_up": event_type == "CHOCH_UP",
+                "choch_down": False,
                 "swing_high": swing_high,
                 "swing_low": swing_low,
                 "bias": "BULLISH",
@@ -461,7 +463,9 @@ def market_structure(df):
         if broke_down:
             event_type = "CHOCH_DOWN" if bias_before == "BULLISH" else "BOS_DOWN"
             return {
+                "bos_up": False,
                 "bos_down": event_type == "BOS_DOWN",
+                "choch_up": False,
                 "choch_down": event_type == "CHOCH_DOWN",
                 "swing_high": swing_high,
                 "swing_low": swing_low,
@@ -1021,7 +1025,7 @@ def register_active_trade(active_trades, signal):
 
 
 def main():
-    log.info("Running Master SMC & Multi-Regime Bot v6.1 (Trend, Pullback, Breakout & SMC)")
+    log.info("Running Master SMC & Multi-Regime Bot v6.1.1 (Trend, Pullback, Breakout & SMC)")
     if not TOKEN or not CHAT_ID:
         log.warning("Telegram credentials not set (TOKEN=%s, CHAT_ID=%s)", bool(TOKEN), bool(CHAT_ID))
 

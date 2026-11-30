@@ -82,6 +82,46 @@
     "sl": 0.14493226259879058,
     "tp1": 0.14393805862157222,
     "tp3": 0.14294385464435386,
+    "be_alerted": true
+  },
+  "SMC:ETHUSDT:SHORT:1796029200000": {
+    "symbol": "ETHUSDT",
+    "engine": "SMC",
+    "side": "SHORT",
+    "entry": 1656.06,
+    "sl": 1661.5230681378316,
+    "tp1": 1646.226477351903,
+    "tp3": 1626.0131252419258,
+    "be_alerted": false
+  },
+  "PULLBACK:SOLUSDT:LONG:1796030100000": {
+    "symbol": "SOLUSDT",
+    "engine": "PULLBACK",
+    "side": "LONG",
+    "entry": 71.527,
+    "sl": 71.20703480730108,
+    "tp1": 71.94295475050859,
+    "tp3": 72.6788746937161,
+    "be_alerted": false
+  },
+  "PULLBACK:DOGEUSDT:LONG:1796030100000": {
+    "symbol": "DOGEUSDT",
+    "engine": "PULLBACK",
+    "side": "LONG",
+    "entry": 0.05754,
+    "sl": 0.057292098311580386,
+    "tp1": 0.0578622721949455,
+    "tp3": 0.058432446078310614,
+    "be_alerted": false
+  },
+  "PULLBACK:HYPEUSDT:LONG:1796030100000": {
+    "symbol": "HYPEUSDT",
+    "engine": "PULLBACK",
+    "side": "LONG",
+    "entry": 66.479,
+    "sl": 66.15368375693305,
+    "tp1": 66.90191111598703,
+    "tp3": 67.65013847504102,
     "be_alerted": false
   }
 }

@@ -25,9 +25,10 @@
     "be_alerted": false
   },
   "EVAAUSDT": {
-    "side": "SHORT",
-    "entry": 3.3794,
-    "tp1": 2.834318986987608,
+    "engine": "SMC",
+    "side": "LONG",
+    "entry": 12.9288,
+    "tp1": 14.105051435836867,
     "be_alerted": false
   },
   "WLFIUSDT": {
@@ -64,7 +65,7 @@
     "side": "SHORT",
     "entry": 3688.34,
     "tp1": 3663.45997624228,
-    "be_alerted": false
+    "be_alerted": true
   },
   "FIGHTUSDT": {
     "engine": "BREAKOUT",

@@ -104,16 +104,6 @@
     "tp3": 0.13999443211530896,
     "be_alerted": false
   },
-  "PULLBACK:ANTUSDT:LONG:1796039700000": {
-    "symbol": "ANTUSDT",
-    "engine": "PULLBACK",
-    "side": "LONG",
-    "entry": 95.65,
-    "sl": 94.9046139565016,
-    "tp1": 96.61900185654792,
-    "tp3": 98.33338975659424,
-    "be_alerted": true
-  },
   "TREND:EVAAUSDT:LONG:1796042100000": {
     "symbol": "EVAAUSDT",
     "engine": "TREND",

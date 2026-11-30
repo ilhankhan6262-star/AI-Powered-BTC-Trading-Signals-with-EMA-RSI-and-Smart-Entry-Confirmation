@@ -84,16 +84,6 @@
     "tp3": 0.14294385464435386,
     "be_alerted": true
   },
-  "SMC:ETHUSDT:SHORT:1796029200000": {
-    "symbol": "ETHUSDT",
-    "engine": "SMC",
-    "side": "SHORT",
-    "entry": 1656.06,
-    "sl": 1661.5230681378316,
-    "tp1": 1646.226477351903,
-    "tp3": 1626.0131252419258,
-    "be_alerted": false
-  },
   "PULLBACK:SOLUSDT:LONG:1796030100000": {
     "symbol": "SOLUSDT",
     "engine": "PULLBACK",
@@ -124,24 +114,14 @@
     "tp3": 67.65013847504102,
     "be_alerted": false
   },
-  "SMC:XRPUSDT:SHORT:1796031900000": {
-    "symbol": "XRPUSDT",
+  "SMC:ANTUSDT:LONG:1796035500000": {
+    "symbol": "ANTUSDT",
     "engine": "SMC",
-    "side": "SHORT",
-    "entry": 0.9357,
-    "sl": 0.9385502519417893,
-    "tp1": 0.9305695465047792,
-    "tp3": 0.9200236143201586,
-    "be_alerted": false
-  },
-  "SMC:ADAUSDT:SHORT:1796031900000": {
-    "symbol": "ADAUSDT",
-    "engine": "SMC",
-    "side": "SHORT",
-    "entry": 0.1439,
-    "sl": 0.14440657273095744,
-    "tp1": 0.1429881690842766,
-    "tp3": 0.14111384997973406,
+    "side": "LONG",
+    "entry": 97.32,
+    "sl": 96.48230424901763,
+    "tp1": 98.82785235176824,
+    "tp3": 101.92732663040299,
     "be_alerted": false
   }
 }

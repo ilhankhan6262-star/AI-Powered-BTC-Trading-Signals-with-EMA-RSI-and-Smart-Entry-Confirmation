@@ -74,16 +74,6 @@
     "tp1": 0.007422751267814255,
     "be_alerted": false
   },
-  "PULLBACK:DOGEUSDT:LONG:1796030100000": {
-    "symbol": "DOGEUSDT",
-    "engine": "PULLBACK",
-    "side": "LONG",
-    "entry": 0.05754,
-    "sl": 0.057292098311580386,
-    "tp1": 0.0578622721949455,
-    "tp3": 0.058432446078310614,
-    "be_alerted": true
-  },
   "PULLBACK:HYPEUSDT:LONG:1796030100000": {
     "symbol": "HYPEUSDT",
     "engine": "PULLBACK",
@@ -94,16 +84,6 @@
     "tp3": 67.65013847504102,
     "be_alerted": false
   },
-  "TREND:ADAUSDT:SHORT:1796039700000": {
-    "symbol": "ADAUSDT",
-    "engine": "TREND",
-    "side": "SHORT",
-    "entry": 0.1437,
-    "sl": 0.1444411135769382,
-    "tp1": 0.14236599556151122,
-    "tp3": 0.13999443211530896,
-    "be_alerted": true
-  },
   "_direction_cooldowns": {
     "EVAAUSDT:LONG": 1796053212,
     "ADAUSDT:SHORT": 1796051119,
@@ -112,18 +92,6 @@
     "XRPUSDT:SHORT": 1796045703,
     "ETHUSDT:LONG": 1796049190,
     "ADAUSDT:LONG": 1796049190
-  },
-  "TREND:ADAUSDT:SHORT:1796043600000": {
-    "symbol": "ADAUSDT",
-    "engine": "TREND",
-    "side": "SHORT",
-    "entry": 0.1437,
-    "sl": 0.14461905463557842,
-    "tp1": 0.14204570165595884,
-    "tp2": 0.14075902516614902,
-    "tp3": 0.13910472682210787,
-    "be_alerted": false,
-    "tp2_alerted": false
   },
   "TREND:BTCUSDT:SHORT:1796045400000": {
     "symbol": "BTCUSDT",

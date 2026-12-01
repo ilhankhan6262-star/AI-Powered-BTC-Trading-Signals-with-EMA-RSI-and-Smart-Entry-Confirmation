@@ -93,18 +93,6 @@
     "ETHUSDT:LONG": 1796049190,
     "ADAUSDT:LONG": 1796049190
   },
-  "TREND:BTCUSDT:SHORT:1796045400000": {
-    "symbol": "BTCUSDT",
-    "engine": "TREND",
-    "side": "SHORT",
-    "entry": 59395.7,
-    "sl": 59711.98511630752,
-    "tp1": 58826.38679064645,
-    "tp2": 58383.58762781592,
-    "tp3": 57814.27441846237,
-    "be_alerted": true,
-    "tp2_alerted": true
-  },
   "BREAKOUT:EVAAUSDT:LONG:1796052900000": {
     "symbol": "EVAAUSDT",
     "engine": "BREAKOUT",

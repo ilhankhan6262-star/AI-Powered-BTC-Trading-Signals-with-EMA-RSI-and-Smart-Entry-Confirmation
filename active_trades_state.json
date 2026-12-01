@@ -92,17 +92,5 @@
     "XRPUSDT:SHORT": 1796045703,
     "ETHUSDT:LONG": 1796049190,
     "ADAUSDT:LONG": 1796049190
-  },
-  "TREND:EVAAUSDT:LONG:1796112900000": {
-    "symbol": "EVAAUSDT",
-    "engine": "TREND",
-    "side": "LONG",
-    "entry": 14.7462,
-    "sl": 13.445881795826871,
-    "tp1": 17.086772767511633,
-    "tp2": 18.907218253354014,
-    "tp3": 21.247791020865645,
-    "be_alerted": false,
-    "tp2_alerted": false
   }
 }

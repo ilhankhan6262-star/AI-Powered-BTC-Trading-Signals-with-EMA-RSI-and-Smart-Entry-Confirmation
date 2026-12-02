@@ -94,17 +94,5 @@
     "ADAUSDT:LONG": 1796049190,
     "XAUUSDT:LONG": 1796188821,
     "DOGEUSDT:SHORT": 1796190638
-  },
-  "SMC:XAUUSDT:SHORT:1796189400000": {
-    "symbol": "XAUUSDT",
-    "engine": "SMC",
-    "side": "SHORT",
-    "entry": 3606.79,
-    "sl": 3613.9936739037794,
-    "tp1": 3593.823386973197,
-    "tp2": 3581.577141336772,
-    "tp3": 3567.169793529213,
-    "be_alerted": false,
-    "tp2_alerted": false
   }
 }

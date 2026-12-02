@@ -11,9 +11,9 @@ import numpy as np
 
 
 # ============================================================
-# MASTER GOLD + TOP 10 CRYPTO MULTI-SETUP BOT v6.2
+# MASTER GOLD + TOP 10 CRYPTO MULTI-SETUP BOT v6.5
 # (Market Regime Classifier + Trend, HTF-Aligned Pullback,
-#  Breakout & SMC Liquidity Sweep Engines)
+#  Breakout, SMC Liquidity Sweep & Swing Trading Engines)
 # Bitget USDT-M Futures
 # 4H / 1H / 15M / 5M
 # ALERT ONLY - NO AUTOMATIC TRADING
@@ -26,6 +26,7 @@ PRODUCT_TYPE = "USDT-FUTURES"
 STATE_FILE = os.getenv("STATE_FILE", "bot_state.json")
 MOMENTUM_STATE_FILE = os.getenv("MOMENTUM_STATE_FILE", "momentum_bot_state.json")
 ACTIVE_TRADES_FILE = os.getenv("ACTIVE_TRADES_FILE", "active_trades_state.json")
+TRADE_HISTORY_FILE = os.getenv("TRADE_HISTORY_FILE", "trade_history.json")
 
 TOKEN = (
     os.getenv("TELEGRAM_BOT_TOKEN")
@@ -49,6 +50,7 @@ CANDLE_LIMIT = 300
 MAX_WORKERS = max(1, int(os.getenv("MAX_WORKERS", "2")))
 API_INTERVAL = float(os.getenv("API_MIN_INTERVAL", "0.35"))
 DIRECTION_COOLDOWN_SEC = int(os.getenv("DIRECTION_COOLDOWN_SEC", "3600"))
+SWING_COOLDOWN_SEC = int(os.getenv("SWING_COOLDOWN_SEC", "21600"))
 
 TIMEOUT = 20
 RETRIES = 4
@@ -60,31 +62,46 @@ RETRIES = 4
 
 MIN_SCORE = int(os.getenv("MIN_SCORE", "7"))
 MIN_VOLATILITY_EXPANSION = float(os.getenv("MIN_VOLATILITY_EXPANSION", "1.03"))
-MAX_OPPOSITE_WICK_RATIO = float(os.getenv("MAX_OPPOSITE_WICK_RATIO", "0.46"))
-SL_ATR_MULTIPLIER = float(os.getenv("SL_ATR_MULTIPLIER", "1.55"))
-MIN_SL_PCT = float(os.getenv("MIN_SL_PCT", "0.0020"))
-GOLD_MIN_SL_PCT = float(os.getenv("GOLD_MIN_SL_PCT", "0.0012"))
+MAX_OPPOSITE_WICK_RATIO = float(os.getenv("MAX_OPPOSITE_WICK_RATIO", "0.42"))
+SL_ATR_MULTIPLIER = float(os.getenv("SL_ATR_MULTIPLIER", "1.65"))
+MIN_SL_PCT = float(os.getenv("MIN_SL_PCT", "0.0022"))
+GOLD_MIN_SL_PCT = float(os.getenv("GOLD_MIN_SL_PCT", "0.0014"))
+
+# Swing-specific SL & trend thresholds
+SWING_MIN_SL_PCT = float(os.getenv("SWING_MIN_SL_PCT", "0.012"))
+GOLD_SWING_MIN_SL_PCT = float(os.getenv("GOLD_SWING_MIN_SL_PCT", "0.0045"))
+MIN_SWING_ADX_4H = float(os.getenv("MIN_SWING_ADX_4H", "20.0"))
+MIN_SWING_BODY_RATIO = float(os.getenv("MIN_SWING_BODY_RATIO", "0.40"))
+MIN_SWING_VOLUME_RATIO = float(os.getenv("MIN_SWING_VOLUME_RATIO", "0.95"))
+
+# Funding rate crowding guard (0.0008 = 0.08%)
+MAX_CROWDED_FUNDING_RATE = float(os.getenv("MAX_CROWDED_FUNDING_RATE", "0.0008"))
 
 # Setup-specific thresholds
-MIN_TREND_BODY_RATIO = float(os.getenv("MIN_TREND_BODY_RATIO", "0.42"))
+MIN_TREND_BODY_RATIO = float(os.getenv("MIN_TREND_BODY_RATIO", "0.45"))
 MIN_TREND_VOLUME_RATIO = float(os.getenv("MIN_TREND_VOLUME_RATIO", "1.05"))
-MAX_TREND_EXTENSION = float(os.getenv("MAX_TREND_EXTENSION", "2.40"))
+MAX_TREND_EXTENSION = float(os.getenv("MAX_TREND_EXTENSION", "2.10"))
 
 MIN_PULLBACK_BODY_RATIO = float(os.getenv("MIN_PULLBACK_BODY_RATIO", "0.35"))
 MIN_PULLBACK_VOLUME_RATIO = float(os.getenv("MIN_PULLBACK_VOLUME_RATIO", "0.90"))
-MAX_PULLBACK_EXTENSION = float(os.getenv("MAX_PULLBACK_EXTENSION", "2.60"))
+MAX_PULLBACK_EXTENSION = float(os.getenv("MAX_PULLBACK_EXTENSION", "2.40"))
 
-MIN_BREAKOUT_BODY_RATIO = float(os.getenv("MIN_BREAKOUT_BODY_RATIO", "0.52"))
-MIN_BREAKOUT_VOLUME_RATIO = float(os.getenv("MIN_BREAKOUT_VOLUME_RATIO", "1.25"))
+MIN_BREAKOUT_BODY_RATIO = float(os.getenv("MIN_BREAKOUT_BODY_RATIO", "0.55"))
+MIN_BREAKOUT_VOLUME_RATIO = float(os.getenv("MIN_BREAKOUT_VOLUME_RATIO", "1.30"))
+MIN_BREAKOUT_15M_VOL_RATIO = float(os.getenv("MIN_BREAKOUT_15M_VOL_RATIO", "0.95"))
 
-MIN_SMC_BODY_RATIO = float(os.getenv("MIN_SMC_BODY_RATIO", "0.36"))
-MIN_SMC_VOLUME_RATIO = float(os.getenv("MIN_SMC_VOLUME_RATIO", "0.92"))
+MIN_SMC_BODY_RATIO = float(os.getenv("MIN_SMC_BODY_RATIO", "0.40"))
+MIN_SMC_VOLUME_RATIO = float(os.getenv("MIN_SMC_VOLUME_RATIO", "0.95"))
 
 # Pullback RSI windows
-LONG_PULLBACK_RSI_MIN = 25.0
+LONG_PULLBACK_RSI_MIN = 28.0
 LONG_PULLBACK_RSI_MAX = 65.0
 SHORT_PULLBACK_RSI_MIN = 35.0
-SHORT_PULLBACK_RSI_MAX = 75.0
+SHORT_PULLBACK_RSI_MAX = 72.0
+
+# Breakout RSI anti-exhaustion guards
+LONG_BREAKOUT_RSI_MAX = 68.0
+SHORT_BREAKOUT_RSI_MIN = 32.0
 
 # Market structure settings
 PIVOT_LEFT = 3
@@ -145,7 +162,7 @@ logging.basicConfig(
 log = logging.getLogger("master-multi-setup-bot")
 
 SESSION = requests.Session()
-SESSION.headers.update({"User-Agent": "Master-Multi-Setup-Bot/6.2"})
+SESSION.headers.update({"User-Agent": "Master-Multi-Setup-Bot/6.5"})
 
 API_LOCK = threading.Lock()
 LAST_API_CALL = 0.0
@@ -377,7 +394,6 @@ def ema_direction(df):
 
 
 def is_trap_candle(candle, side, max_wick_ratio=MAX_OPPOSITE_WICK_RATIO):
-    """Rejects candles with an oversized wick against the intended trade direction."""
     high = float(candle.high)
     low = float(candle.low)
     open_p = float(candle.open)
@@ -391,6 +407,14 @@ def is_trap_candle(candle, side, max_wick_ratio=MAX_OPPOSITE_WICK_RATIO):
         return (upper_wick / total_range) > max_wick_ratio
     if side == "SHORT":
         return (lower_wick / total_range) > max_wick_ratio
+    return False
+
+
+def is_crowded_funding(side, funding_rate):
+    if side == "LONG" and funding_rate > MAX_CROWDED_FUNDING_RATE:
+        return True
+    if side == "SHORT" and funding_rate < -MAX_CROWDED_FUNDING_RATE:
+        return True
     return False
 
 
@@ -512,7 +536,6 @@ def liquidity_analysis(df, lookback=25):
 
 
 def classify_market_regime(d4, d1, d15, d5):
-    """Classifies current market phase so each engine adapts to price behavior."""
     trend4 = ema_direction(d4)
     trend1 = ema_direction(d1)
     c5 = d5.iloc[-1]
@@ -559,10 +582,16 @@ def classify_market_regime(d4, d1, d15, d5):
 # SETUP-SPECIFIC RISK & TARGET CALCULATORS
 # ============================================================
 
-def build_levels_from_risk(entry, sl, atr, rr1, rr2, rr3, side, symbol=""):
-    min_pct = GOLD_MIN_SL_PCT if symbol == GOLD else MIN_SL_PCT
+def build_levels_from_risk(entry, sl, atr, rr1, rr2, rr3, side, symbol="", is_swing=False):
+    if is_swing:
+        min_pct = GOLD_SWING_MIN_SL_PCT if symbol == GOLD else SWING_MIN_SL_PCT
+        atr_floor = atr * 1.5
+    else:
+        min_pct = GOLD_MIN_SL_PCT if symbol == GOLD else MIN_SL_PCT
+        atr_floor = atr * 0.85
+
     if side == "LONG":
-        risk = max(entry - sl, max(atr * 0.75, entry * min_pct))
+        risk = max(entry - sl, max(atr_floor, entry * min_pct))
         clean_sl = entry - risk
         return {
             "entry": entry,
@@ -572,7 +601,7 @@ def build_levels_from_risk(entry, sl, atr, rr1, rr2, rr3, side, symbol=""):
             "tp3": entry + rr3 * risk,
         }
 
-    risk = max(sl - entry, max(atr * 0.75, entry * min_pct))
+    risk = max(sl - entry, max(atr_floor, entry * min_pct))
     clean_sl = entry + risk
     return {
         "entry": entry,
@@ -587,68 +616,111 @@ def setup_levels(df5, side, setup_type, symbol=""):
     current = df5.iloc[-1]
     entry = float(current.close)
     atr = max(float(current.atr), entry * 0.0005)
-    swing_low = float(df5.iloc[-5:].low.min())
-    swing_high = float(df5.iloc[-5:].high.max())
+    swing_low = float(df5.iloc[-6:].low.min())
+    swing_high = float(df5.iloc[-6:].high.max())
 
     if setup_type == "TREND":
         if side == "LONG":
-            raw_sl = min(swing_low - 0.35 * atr, entry - SL_ATR_MULTIPLIER * atr)
-            sl = max(raw_sl, entry - 2.2 * atr)
+            raw_sl = min(swing_low - 0.40 * atr, entry - SL_ATR_MULTIPLIER * atr)
+            sl = max(raw_sl, entry - 2.3 * atr)
         else:
-            raw_sl = max(swing_high + 0.35 * atr, entry + SL_ATR_MULTIPLIER * atr)
-            sl = min(raw_sl, entry + 2.2 * atr)
+            raw_sl = max(swing_high + 0.40 * atr, entry + SL_ATR_MULTIPLIER * atr)
+            sl = min(raw_sl, entry + 2.3 * atr)
         return build_levels_from_risk(entry, sl, atr, 1.8, 3.2, 5.0, side, symbol=symbol)
 
     if setup_type == "PULLBACK":
         if side == "LONG":
-            raw_sl = min(swing_low - 0.30 * atr, entry - 1.35 * atr)
-            sl = max(raw_sl, entry - 2.0 * atr)
+            raw_sl = min(swing_low - 0.35 * atr, entry - 1.45 * atr)
+            sl = max(raw_sl, entry - 2.1 * atr)
         else:
-            raw_sl = max(swing_high + 0.30 * atr, entry + 1.35 * atr)
-            sl = min(raw_sl, entry + 2.0 * atr)
+            raw_sl = max(swing_high + 0.35 * atr, entry + 1.45 * atr)
+            sl = min(raw_sl, entry + 2.1 * atr)
         return build_levels_from_risk(entry, sl, atr, 1.3, 2.3, 3.6, side, symbol=symbol)
 
     if setup_type == "BREAKOUT":
         if side == "LONG":
-            raw_sl = min(swing_low - 0.35 * atr, entry - 1.5 * atr)
-            sl = max(raw_sl, entry - 2.2 * atr)
+            raw_sl = min(swing_low - 0.40 * atr, entry - 1.6 * atr)
+            sl = max(raw_sl, entry - 2.3 * atr)
         else:
-            raw_sl = max(swing_high + 0.35 * atr, entry + 1.5 * atr)
-            sl = min(raw_sl, entry + 2.2 * atr)
+            raw_sl = max(swing_high + 0.40 * atr, entry + 1.6 * atr)
+            sl = min(raw_sl, entry + 2.3 * atr)
         return build_levels_from_risk(entry, sl, atr, 1.6, 2.9, 4.5, side, symbol=symbol)
 
-    # SMC liquidity sweep setup
     min_pct = GOLD_MIN_SL_PCT if symbol == GOLD else MIN_SL_PCT
     if side == "LONG":
-        sl = entry - max(SL_ATR_MULTIPLIER * atr, entry * min_pct)
+        raw_sl = min(swing_low - 0.35 * atr, entry - max(SL_ATR_MULTIPLIER * atr, entry * min_pct))
+        sl = max(raw_sl, entry - 2.4 * atr)
     else:
-        sl = entry + max(SL_ATR_MULTIPLIER * atr, entry * min_pct)
+        raw_sl = max(swing_high + 0.35 * atr, entry + max(SL_ATR_MULTIPLIER * atr, entry * min_pct))
+        sl = min(raw_sl, entry + 2.4 * atr)
     return build_levels_from_risk(entry, sl, atr, 1.8, 3.5, 5.5, side, symbol=symbol)
 
 
+def swing_levels(d1, d5, side, symbol=""):
+    """Calculates wide higher-timeframe SL and multi-day TP1/TP2/TP3 for swing trades."""
+    entry = float(d5.iloc[-1].close)
+    c1 = d1.iloc[-1]
+    atr1h = max(float(c1.atr), entry * 0.002)
+    h1_swing_low = float(d1.iloc[-12:].low.min())
+    h1_swing_high = float(d1.iloc[-12:].high.max())
+
+    if side == "LONG":
+        raw_sl = min(h1_swing_low - 0.50 * atr1h, entry - 2.2 * atr1h)
+        sl = max(raw_sl, entry - 3.4 * atr1h)
+    else:
+        raw_sl = max(h1_swing_high + 0.50 * atr1h, entry + 2.2 * atr1h)
+        sl = min(raw_sl, entry + 3.4 * atr1h)
+
+    return build_levels_from_risk(entry, sl, atr1h, 2.0, 3.8, 6.0, side, symbol=symbol, is_swing=True)
+
+
 # ============================================================
-# 4 SPECIALIZED SIGNAL ENGINES
+# 5 SPECIALIZED SIGNAL ENGINES
 # ============================================================
 
-def evaluate_trend_engine(symbol, d4, d1, d5, regime_info, funding_rate, reasons):
+def evaluate_trend_engine(symbol, d4, d1, d15, d5, regime_info, funding_rate, reasons):
     c5 = d5.iloc[-1]
     prev = d5.iloc[-2]
+    c15 = d15.iloc[-1]
     price = float(c5.close)
     open_p = float(c5.open)
     rsi = float(c5.rsi)
     atr = max(float(c5.atr), 1e-12)
+    recent_low = float(d5.iloc[-6:].low.min())
+    recent_high = float(d5.iloc[-6:].high.max())
 
     trend4 = regime_info["trend4"]
     trend1 = regime_info["trend1"]
+    m15_bull = float(c15.close) >= float(c15.ema21) and float(c15.rsi) >= 48.0
+    m15_bear = float(c15.close) <= float(c15.ema21) and float(c15.rsi) <= 52.0
 
     side = None
-    if trend4 == "BULLISH" and trend1 == "BULLISH" and price > open_p and price >= float(prev.close) and 45.0 <= rsi <= 72.0:
+    if (
+        trend4 == "BULLISH"
+        and trend1 == "BULLISH"
+        and m15_bull
+        and price > open_p
+        and price >= float(prev.close)
+        and 46.0 <= rsi <= 70.0
+        and (recent_high - price) / atr <= 1.2
+    ):
         side = "LONG"
-    elif trend4 == "BEARISH" and trend1 == "BEARISH" and price < open_p and price <= float(prev.close) and 28.0 <= rsi <= 55.0:
+    elif (
+        trend4 == "BEARISH"
+        and trend1 == "BEARISH"
+        and m15_bear
+        and price < open_p
+        and price <= float(prev.close)
+        and 30.0 <= rsi <= 54.0
+        and (price - recent_low) / atr <= 1.2
+    ):
         side = "SHORT"
 
     if not side:
         reasons["trend_no_setup"] += 1
+        return None
+    if is_crowded_funding(side, funding_rate):
+        reasons["crowded_funding_skip"] += 1
         return None
     if is_trap_candle(c5, side):
         reasons["trend_wick_trap"] += 1
@@ -671,7 +743,7 @@ def evaluate_trend_engine(symbol, d4, d1, d5, regime_info, funding_rate, reasons
         "regime": regime_info["regime"],
         "rsi5": rsi,
         "volume_ratio5": float(c5.volume_ratio),
-        "confirmation": f"4H/1H {side} Trend + 5M Continuation Candle",
+        "confirmation": f"4H/1H/15M {side} Aligned + 5M Continuation Candle",
         "funding_rate": funding_rate,
     }
 
@@ -720,6 +792,9 @@ def evaluate_pullback_engine(symbol, d1, d5, regime_info, funding_rate, reasons)
         return None
 
     side = "LONG" if long_bounce else "SHORT"
+    if is_crowded_funding(side, funding_rate):
+        reasons["crowded_funding_skip"] += 1
+        return None
     if is_trap_candle(c5, side):
         reasons["pullback_wick_trap"] += 1
         return None
@@ -748,23 +823,47 @@ def evaluate_pullback_engine(symbol, d1, d5, regime_info, funding_rate, reasons)
 
 
 def evaluate_breakout_engine(symbol, d15, d5, regime_info, funding_rate, reasons):
+    if regime_info["regime"] == "TRANSITION":
+        reasons["breakout_transition_skip"] += 1
+        return None
+
     c5 = d5.iloc[-1]
+    c15 = d15.iloc[-1]
     price = float(c5.close)
     open_p = float(c5.open)
+    rsi5 = float(c5.rsi)
     range_high = float(regime_info["range_high"])
     range_low = float(regime_info["range_low"])
     atr5 = max(float(c5.atr), 1e-12)
 
     side = None
-    if price > open_p and price > range_high + 0.05 * atr5 and float(c5.rsi) <= 78.0:
+    if (
+        price > open_p
+        and price > range_high + 0.08 * atr5
+        and float(c15.close) > range_high
+        and rsi5 <= LONG_BREAKOUT_RSI_MAX
+        and regime_info["trend4"] != "BEARISH"
+    ):
         side = "LONG"
-    elif price < open_p and price < range_low - 0.05 * atr5 and float(c5.rsi) >= 22.0:
+    elif (
+        price < open_p
+        and price < range_low - 0.08 * atr5
+        and float(c15.close) < range_low
+        and rsi5 >= SHORT_BREAKOUT_RSI_MIN
+        and regime_info["trend4"] != "BULLISH"
+    ):
         side = "SHORT"
 
     if not side:
         reasons["breakout_no_level_break"] += 1
         return None
-    if is_trap_candle(c5, side, max_wick_ratio=0.40):
+    if is_crowded_funding(side, funding_rate):
+        reasons["crowded_funding_skip"] += 1
+        return None
+    if float(c15.volume_ratio) < MIN_BREAKOUT_15M_VOL_RATIO:
+        reasons["breakout_weak_15m_vol"] += 1
+        return None
+    if is_trap_candle(c5, side, max_wick_ratio=0.38):
         reasons["breakout_wick_trap"] += 1
         return None
     if float(c5.volume_ratio) < MIN_BREAKOUT_VOLUME_RATIO or float(c5.body_ratio) < MIN_BREAKOUT_BODY_RATIO:
@@ -780,9 +879,9 @@ def evaluate_breakout_engine(symbol, d15, d5, regime_info, funding_rate, reasons
         **levels,
         "candle_ts": int(c5.timestamp),
         "regime": regime_info["regime"],
-        "rsi5": float(c5.rsi),
+        "rsi5": rsi5,
         "volume_ratio5": float(c5.volume_ratio),
-        "confirmation": f"15M Range Break + 5M High-Volume Impulse ({side})",
+        "confirmation": f"15M/5M Range Break + High-Volume Impulse ({side})",
         "funding_rate": funding_rate,
     }
 
@@ -794,31 +893,43 @@ def evaluate_smc_engine(symbol, d15, d5, regime_info, funding_rate, reasons):
     pd_zone = premium_discount(d15)
     liquidity = liquidity_analysis(d15)
 
+    bearish_breakdown = regime_info["regime"] == "TREND_DOWN" or structure["bos_down"]
+    bullish_breakout = regime_info["regime"] == "TREND_UP" or structure["bos_up"]
+
     side = None
     if (
         pd_zone["zone"] == "DISCOUNT"
-        and (liquidity["sweep_low"] or structure["choch_up"] or (regime_info["trend4"] == "BULLISH" and structure["bias"] == "BULLISH"))
+        and not bearish_breakdown
+        and (structure["choch_up"] or (liquidity["sweep_low"] and regime_info["trend4"] == "BULLISH"))
         and float(c15.close) > float(c15.open)
-        and float(c5.rsi) <= 66.0
+        and float(c5.rsi) <= 65.0
     ):
         side = "LONG"
 
     if (
         not side
         and pd_zone["zone"] == "PREMIUM"
-        and (liquidity["sweep_high"] or structure["choch_down"] or (regime_info["trend4"] == "BEARISH" and structure["bias"] == "BEARISH"))
+        and not bullish_breakout
+        and (structure["choch_down"] or (liquidity["sweep_high"] and regime_info["trend4"] == "BEARISH"))
         and float(c15.close) < float(c15.open)
-        and float(c5.rsi) >= 34.0
+        and float(c5.rsi) >= 35.0
     ):
         side = "SHORT"
 
     if not side:
         reasons["smc_no_sweep_or_shift"] += 1
         return None
+    if is_crowded_funding(side, funding_rate):
+        reasons["crowded_funding_skip"] += 1
+        return None
     if is_trap_candle(c15, side):
         reasons["smc_wick_trap"] += 1
         return None
-    if float(c15.volume_ratio) < MIN_SMC_VOLUME_RATIO or float(c15.body_ratio) < MIN_SMC_BODY_RATIO:
+    if (
+        float(c15.volume_ratio) < MIN_SMC_VOLUME_RATIO
+        or float(c5.volume_ratio) < MIN_SMC_VOLUME_RATIO
+        or float(c15.body_ratio) < MIN_SMC_BODY_RATIO
+    ):
         reasons["smc_weak_candle"] += 1
         return None
 
@@ -848,9 +959,87 @@ def evaluate_smc_engine(symbol, d15, d5, regime_info, funding_rate, reasons):
     }
 
 
+def evaluate_swing_engine(symbol, d4, d1, d15, d5, regime_info, funding_rate, reasons):
+    """Multi-day / multi-session Swing Trading engine using 4H + 1H trend & structure."""
+    c4 = d4.iloc[-1]
+    c1 = d1.iloc[-1]
+    prev1 = d1.iloc[-2]
+    c15 = d15.iloc[-1]
+    c5 = d5.iloc[-1]
+
+    adx4 = float(c4.get("adx", 0.0))
+    adx1 = float(c1.get("adx", 0.0))
+    if adx4 < MIN_SWING_ADX_4H or adx1 < 18.0:
+        reasons["swing_sideways_skip"] += 1
+        return None
+
+    trend4 = regime_info["trend4"]
+    trend1 = regime_info["trend1"]
+    rsi1 = float(c1.rsi)
+    atr1 = max(float(c1.atr), 1e-12)
+
+    # Pullback-to-value zone on 1H EMA21/EMA50 + fresh continuation close
+    near_1h_value = abs(float(c1.close) - float(c1.ema21)) <= 1.8 * atr1
+    m15_bull = float(c15.close) > float(c15.ema21)
+    m15_bear = float(c15.close) < float(c15.ema21)
+
+    side = None
+    if (
+        trend4 == "BULLISH"
+        and trend1 == "BULLISH"
+        and near_1h_value
+        and m15_bull
+        and float(c1.close) > float(c1.open)
+        and float(c1.close) > float(prev1.close)
+        and 42.0 <= rsi1 <= 66.0
+    ):
+        side = "LONG"
+    elif (
+        trend4 == "BEARISH"
+        and trend1 == "BEARISH"
+        and near_1h_value
+        and m15_bear
+        and float(c1.close) < float(c1.open)
+        and float(c1.close) < float(prev1.close)
+        and 34.0 <= rsi1 <= 58.0
+    ):
+        side = "SHORT"
+
+    if not side:
+        reasons["swing_no_setup"] += 1
+        return None
+    if is_crowded_funding(side, funding_rate):
+        reasons["crowded_funding_skip"] += 1
+        return None
+    if is_trap_candle(c1, side):
+        reasons["swing_wick_trap"] += 1
+        return None
+    if float(c1.volume_ratio) < MIN_SWING_VOLUME_RATIO or float(c1.body_ratio) < MIN_SWING_BODY_RATIO:
+        reasons["swing_weak_candle"] += 1
+        return None
+
+    levels = swing_levels(d1, d5, side, symbol=symbol)
+    return {
+        "engine": "SWING",
+        "symbol": symbol,
+        "side": side,
+        "score": 9,
+        **levels,
+        "candle_ts": int(c1.timestamp),
+        "regime": f"SWING_{regime_info['regime']}",
+        "rsi5": float(c5.rsi),
+        "rsi1h": rsi1,
+        "adx4h": adx4,
+        "volume_ratio5": float(c1.volume_ratio),
+        "confirmation": f"4H/1H Swing Trend (ADX {adx4:.1f}) + 1H EMA21 Continuation ({side})",
+        "funding_rate": funding_rate,
+    }
+
+
 def analyze_symbol_multi_setup(symbol, d4, d1, d15, d5, funding_rate):
     reasons = {
         "low_volatility": 0,
+        "crowded_funding_skip": 0,
         "trend_no_setup": 0,
         "trend_wick_trap": 0,
         "trend_weak_candle": 0,
@@ -859,52 +1048,71 @@ def analyze_symbol_multi_setup(symbol, d4, d1, d15, d5, funding_rate):
         "pullback_wick_trap": 0,
         "pullback_weak_candle": 0,
         "pullback_extended": 0,
+        "breakout_transition_skip": 0,
         "breakout_no_level_break": 0,
+        "breakout_weak_15m_vol": 0,
         "breakout_wick_trap": 0,
         "breakout_weak_impulse": 0,
         "smc_no_sweep_or_shift": 0,
         "smc_wick_trap": 0,
         "smc_weak_candle": 0,
         "smc_low_score": 0,
+        "swing_sideways_skip": 0,
+        "swing_no_setup": 0,
+        "swing_wick_trap": 0,
+        "swing_weak_candle": 0,
     }
 
     regime_info = classify_market_regime(d4, d1, d15, d5)
-    if regime_info["vol_exp"] < MIN_VOLATILITY_EXPANSION and regime_info["regime"] == "RANGE_LOW_VOL":
-        reasons["low_volatility"] += 1
-        return [], reasons
+
+    # Swing engine evaluates 4H/1H independently even if 5M volatility is temporarily quiet
+    swing_sig = evaluate_swing_engine(symbol, d4, d1, d15, d5, regime_info, funding_rate, reasons)
 
     signals = []
+    if swing_sig:
+        signals.append(swing_sig)
+
+    if regime_info["vol_exp"] < MIN_VOLATILITY_EXPANSION and regime_info["regime"] == "RANGE_LOW_VOL":
+        reasons["low_volatility"] += 1
+        return signals, reasons
+
+    intraday_signals = []
     for evaluator in (
-        lambda: evaluate_trend_engine(symbol, d4, d1, d5, regime_info, funding_rate, reasons),
+        lambda: evaluate_trend_engine(symbol, d4, d1, d15, d5, regime_info, funding_rate, reasons),
         lambda: evaluate_pullback_engine(symbol, d1, d5, regime_info, funding_rate, reasons),
         lambda: evaluate_breakout_engine(symbol, d15, d5, regime_info, funding_rate, reasons),
         lambda: evaluate_smc_engine(symbol, d15, d5, regime_info, funding_rate, reasons),
     ):
         sig = evaluator()
         if sig:
-            signals.append(sig)
+            intraday_signals.append(sig)
 
     deduped = {}
-    for sig in signals:
+    for sig in intraday_signals:
         pair_key = f"{sig['symbol']}:{sig['side']}"
         existing = deduped.get(pair_key)
         if not existing or int(sig.get("score", 0)) > int(existing.get("score", 0)):
             deduped[pair_key] = sig
 
-    return list(deduped.values()), reasons
+    signals.extend(deduped.values())
+    return signals, reasons
 
 
 # ============================================================
-# STATE, TP1/TP2/SL/TP3 TRACKER & TELEGRAM DISPATCH
+# STATE, TP1/TP2/SL/TP3 TRACKER, HISTORY & TELEGRAM DISPATCH
 # ============================================================
 
-def load_state(path):
+def load_state(path, default_type=dict):
     try:
         with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
-            return data if isinstance(data, dict) else {}
+            if default_type is list and isinstance(data, list):
+                return data
+            if default_type is dict and isinstance(data, dict):
+                return data
+            return default_type()
     except Exception:
-        return {}
+        return default_type()
 
 
 def save_state(state, path):
@@ -919,11 +1127,44 @@ def fmt(val):
     return f"{val:,.2f}" if val >= 1000 else f"{val:.5f}".rstrip("0").rstrip(".")
 
 
-def check_active_trades_for_break_even(symbol, candle_high, candle_low, close_price, active_trades_state):
+def record_trade_outcome(history, trade, outcome, exit_price):
+    if not isinstance(history, list):
+        return
+    history.append({
+        "ts": int(time.time()),
+        "symbol": trade.get("symbol"),
+        "engine": trade.get("engine", "TRADE"),
+        "side": trade.get("side"),
+        "entry": float(trade.get("entry", 0) or 0),
+        "exit": float(exit_price),
+        "outcome": outcome,
+    })
+    if len(history) > 250:
+        del history[:-250]
+
+
+def summarize_history_by_engine(history):
+    if not isinstance(history, list) or not history:
+        return "No closed trade stats yet"
+    stats = {}
+    for item in history:
+        eng = str(item.get("engine", "OTHER"))
+        out = str(item.get("outcome", ""))
+        row = stats.setdefault(eng, {"TP1": 0, "TP2": 0, "TP3": 0, "SL": 0})
+        if out in row:
+            row[out] += 1
+    parts = []
+    for eng, c in sorted(stats.items()):
+        parts.append(f"{eng}[TP1:{c['TP1']} TP2:{c['TP2']} TP3:{c['TP3']} SL:{c['SL']}]")
+    return " | ".join(parts)
+
+
+def check_active_trades_for_break_even(symbol, candle_high, candle_low, close_price, active_trades_state, history):
     alerts = []
     changed = False
+    history_changed = False
     if close_price <= 0 or not isinstance(active_trades_state, dict):
-        return alerts, changed
+        return alerts, changed, history_changed
 
     high_p = candle_high if candle_high > 0 else close_price
     low_p = candle_low if candle_low > 0 else close_price
@@ -957,6 +1198,8 @@ def check_active_trades_for_break_even(symbol, candle_high, candle_low, close_pr
         if hit_sl:
             del active_trades_state[key]
             changed = True
+            record_trade_outcome(history, trade, "SL", sl if sl > 0 else close_price)
+            history_changed = True
             alerts.append(
                 f"🛑 STOP LOSS HIT ALERT!\n\n"
                 f"Coin: {symbol} ({side} | {trade.get('engine', 'TRADE')})\n"
@@ -970,6 +1213,8 @@ def check_active_trades_for_break_even(symbol, candle_high, candle_low, close_pr
         if hit_tp3:
             del active_trades_state[key]
             changed = True
+            record_trade_outcome(history, trade, "TP3", tp3)
+            history_changed = True
             alerts.append(
                 f"🏆 TAKE-PROFIT 3 (FINAL TARGET) HIT!\n\n"
                 f"Coin: {symbol} ({side} | {trade.get('engine', 'TRADE')})\n"
@@ -990,26 +1235,33 @@ def check_active_trades_for_break_even(symbol, candle_high, candle_low, close_pr
         if not tp2_alerted and hit_tp2:
             trade["tp2_alerted"] = True
             trade["be_alerted"] = True
+            if tp1 > 0:
+                trade["sl"] = tp1
             changed = True
+            record_trade_outcome(history, trade, "TP2", tp2)
+            history_changed = True
             alerts.append(
                 f"🎯 TAKE-PROFIT 2 ALERT!\n\n"
                 f"Coin: {symbol} ({side} | {trade.get('engine', 'TRADE')})\n"
                 f"Entry Price was: {fmt(entry)}\n"
                 f"TP2 Target: {fmt(tp2)} (Current: {fmt(close_price)})\n\n"
-                f"👉 Action: Book more profit and trail Stop Loss to TP1! Riding final portion to TP3."
+                f"👉 Action: Book more profit and trail Stop Loss to TP1 ({fmt(tp1)})! Riding final portion to TP3."
             )
         elif not be_alerted and hit_tp1:
             trade["be_alerted"] = True
+            trade["sl"] = entry
             changed = True
+            record_trade_outcome(history, trade, "TP1", tp1)
+            history_changed = True
             alerts.append(
                 f"🔔 BREAK-EVEN / TAKE-PROFIT 1 ALERT!\n\n"
                 f"Coin: {symbol} ({side} | {trade.get('engine', 'TRADE')})\n"
                 f"Entry Price was: {fmt(entry)}\n"
                 f"TP1 Target: {fmt(tp1)} (Current: {fmt(close_price)})\n\n"
-                f"👉 Action: Move Stop Loss to Entry Price (Zero Risk) and secure partial profits! Riding to TP2 & TP3."
+                f"👉 Action: Move Stop Loss to Entry Price ({fmt(entry)}) (Zero Risk) and secure partial profits! Riding to TP2 & TP3."
             )
 
-    return alerts, changed
+    return alerts, changed, history_changed
 
 
 def build_signal_message(signal):
@@ -1019,8 +1271,21 @@ def build_signal_message(signal):
         "PULLBACK": "🔄 DUAL-SIDE PULLBACK SIGNAL",
         "BREAKOUT": "⚡ BREAKOUT EXPANSION SIGNAL",
         "SMC": "🎯 SMC LIQUIDITY & STRUCTURE SIGNAL",
+        "SWING": "🌊 SWING TRADING SIGNAL (HTF 4H/1H)",
     }
     header = engine_titles.get(signal["engine"], "📊 MULTI-SETUP SIGNAL")
+
+    extra_line = ""
+    if signal["engine"] == "SWING":
+        extra_line = (
+            f"Timeframe Horizon: Multi-Session / Swing (4H + 1H)\n"
+            f"1H Volume Ratio: x{signal['volume_ratio5']:.2f} | RSI (1H): {signal.get('rsi1h', 50):.1f}\n"
+        )
+    else:
+        extra_line = (
+            f"Volume Expansion: x{signal['volume_ratio5']:.2f}\n"
+            f"RSI (5M): {signal['rsi5']:.1f}\n"
+        )
 
     return (
         f"{header}\n\n"
@@ -1031,8 +1296,7 @@ def build_signal_message(signal):
         f"TP1: {fmt(signal['tp1'])}\n"
         f"TP2: {fmt(signal['tp2'])}\n"
         f"TP3: {fmt(signal['tp3'])}\n\n"
-        f"Volume Expansion: x{signal['volume_ratio5']:.2f}\n"
-        f"RSI (5M): {signal['rsi5']:.1f}\n"
+        f"{extra_line}"
         f"Funding Rate: {signal['funding_rate']*100:.4f}%\n"
         f"Setup: {signal['confirmation']}\n\n"
         f"Risk Note: Algorithmic setup, manage position size and SL strictly."
@@ -1095,14 +1359,18 @@ def register_active_trade(active_trades, signal):
     return True
 
 
-def is_in_direction_cooldown(cooldowns, symbol, side, now_ts):
+def is_in_direction_cooldown(cooldowns, engine, symbol, side, now_ts):
+    if engine == "SWING":
+        dir_key = f"SWING:{symbol}:{side}"
+        last_ts = int(cooldowns.get(dir_key, 0) or 0)
+        return (now_ts - last_ts) < SWING_COOLDOWN_SEC
     dir_key = f"{symbol}:{side}"
     last_ts = int(cooldowns.get(dir_key, 0) or 0)
     return (now_ts - last_ts) < DIRECTION_COOLDOWN_SEC
 
 
 def main():
-    log.info("Running Master SMC & Multi-Regime Bot v6.2 (Trend, Pullback, Breakout & SMC)")
+    log.info("Running Master SMC & Multi-Regime Bot v6.5 (Trend, Pullback, Breakout, SMC & Swing)")
     if not TOKEN or not CHAT_ID:
         log.warning("Telegram credentials not set (TOKEN=%s, CHAT_ID=%s)", bool(TOKEN), bool(CHAT_ID))
 
@@ -1115,9 +1383,10 @@ def main():
         log.error("Initialization failed: %s", exc)
         return
 
-    smc_state = load_state(STATE_FILE)
-    mom_state = load_state(MOMENTUM_STATE_FILE)
-    active_trades = load_state(ACTIVE_TRADES_FILE)
+    smc_state = load_state(STATE_FILE, dict)
+    mom_state = load_state(MOMENTUM_STATE_FILE, dict)
+    active_trades = load_state(ACTIVE_TRADES_FILE, dict)
+    trade_history = load_state(TRADE_HISTORY_FILE, list)
     dir_cooldowns = active_trades.get("_direction_cooldowns", {})
     if not isinstance(dir_cooldowns, dict):
         dir_cooldowns = {}
@@ -1139,19 +1408,22 @@ def main():
             low_p = float(price_info.get("low", close_p) or close_p)
 
             if close_p > 0:
-                be_alerts, trades_changed = check_active_trades_for_break_even(
-                    symbol, high_p, low_p, close_p, active_trades
+                be_alerts, trades_changed, hist_changed = check_active_trades_for_break_even(
+                    symbol, high_p, low_p, close_p, active_trades, trade_history
                 )
                 for alert in be_alerts:
                     if send_telegram(alert):
                         trades_changed = True
                 if trades_changed:
                     save_state(active_trades, ACTIVE_TRADES_FILE)
+                if hist_changed:
+                    save_state(trade_history, TRADE_HISTORY_FILE)
 
             all_signals.extend(sigs)
 
     sent_count = 0
     smc_count = 0
+    swing_count = 0
     mom_count = 0
     cooldown_changed = False
 
@@ -1169,19 +1441,23 @@ def main():
             log.info("Skipping duplicate %s signal for %s %s on candle %s", eng, sym, side, ts)
             continue
 
-        if is_in_direction_cooldown(dir_cooldowns, sym, side, now_ts):
-            log.info("Skipping %s %s %s due to active direction cooldown (%ds)", eng, sym, side, DIRECTION_COOLDOWN_SEC)
+        if is_in_direction_cooldown(dir_cooldowns, eng, sym, side, now_ts):
+            cd_sec = SWING_COOLDOWN_SEC if eng == "SWING" else DIRECTION_COOLDOWN_SEC
+            log.info("Skipping %s %s %s due to active cooldown (%ds)", eng, sym, side, cd_sec)
             continue
 
         if send_telegram(build_signal_message(signal)):
             sent_count += 1
             if eng == "SMC":
                 smc_count += 1
+            elif eng == "SWING":
+                swing_count += 1
             else:
                 mom_count += 1
             state_store[key] = ts
             save_state(state_store, state_path)
-            dir_cooldowns[f"{sym}:{side}"] = now_ts
+            cd_key = f"SWING:{sym}:{side}" if eng == "SWING" else f"{sym}:{side}"
+            dir_cooldowns[cd_key] = now_ts
             cooldown_changed = True
             register_active_trade(active_trades, signal)
             active_trades["_direction_cooldowns"] = dir_cooldowns
@@ -1198,12 +1474,14 @@ def main():
 
     active_skips = {k: v for k, v in total_reasons.items() if v > 0}
     log.info(
-        "Advanced scan completed successfully. SMC matches=%d, MOM/OTHER matches=%d, Telegram sent=%d | Skips=%s",
+        "Advanced scan completed successfully. SMC matches=%d, SWING matches=%d, MOM/OTHER matches=%d, Telegram sent=%d | Skips=%s",
         smc_count,
+        swing_count,
         mom_count,
         sent_count,
         active_skips,
     )
+    log.info("Engine performance summary -> %s", summarize_history_by_engine(trade_history))
 
 
 if __name__ == "__main__":

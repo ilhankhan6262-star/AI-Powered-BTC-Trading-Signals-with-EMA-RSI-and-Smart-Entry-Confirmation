@@ -93,6 +93,18 @@
     "ETHUSDT:LONG": 1796049190,
     "ADAUSDT:LONG": 1796049190,
     "XAUUSDT:LONG": 1796188821,
-    "DOGEUSDT:SHORT": 1796190638
+    "DOGEUSDT:SHORT": 1796221694
+  },
+  "ZONE:DOGEUSDT:SHORT:1796221200000": {
+    "symbol": "DOGEUSDT",
+    "engine": "ZONE",
+    "side": "SHORT",
+    "entry": 0.05897,
+    "sl": 0.059257088722742886,
+    "tp1": 0.05865420240498283,
+    "tp2": 0.05842453142678852,
+    "tp3": 0.05816615157631993,
+    "be_alerted": false,
+    "tp2_alerted": false
   }
 }

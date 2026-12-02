@@ -95,18 +95,6 @@
     "XAUUSDT:LONG": 1796188821,
     "DOGEUSDT:SHORT": 1796190638
   },
-  "BREAKOUT:XAUUSDT:LONG:1796188500000": {
-    "symbol": "XAUUSDT",
-    "engine": "BREAKOUT",
-    "side": "LONG",
-    "entry": 3615.0,
-    "sl": 3605.748676642626,
-    "tp1": 3629.8021173717984,
-    "tp2": 3641.8288377363847,
-    "tp3": 3656.630955108183,
-    "be_alerted": false,
-    "tp2_alerted": false
-  },
   "SMC:XAUUSDT:SHORT:1796189400000": {
     "symbol": "XAUUSDT",
     "engine": "SMC",

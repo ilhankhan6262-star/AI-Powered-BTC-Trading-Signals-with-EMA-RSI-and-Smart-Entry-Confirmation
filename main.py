@@ -60,14 +60,14 @@ RETRIES = 4
 # SHARED QUALITY, ANTI-TRAP & VOLATILITY SETTINGS
 # ============================================================
 
-MIN_SCORE = int(os.getenv("MIN_SCORE", "7"))
-MIN_VOLATILITY_EXPANSION = float(os.getenv("MIN_VOLATILITY_EXPANSION", "1.03"))
-MAX_OPPOSITE_WICK_RATIO = float(os.getenv("MAX_OPPOSITE_WICK_RATIO", "0.42"))
-SL_ATR_MULTIPLIER = float(os.getenv("SL_ATR_MULTIPLIER", "1.65"))
-MIN_SL_PCT = float(os.getenv("MIN_SL_PCT", "0.0022"))
-GOLD_MIN_SL_PCT = float(os.getenv("GOLD_MIN_SL_PCT", "0.0014"))
+MIN_SCORE = int(os.getenv("MIN_SCORE", "6"))
+MIN_VOLATILITY_EXPANSION = float(os.getenv("MIN_VOLATILITY_EXPANSION", "1.00"))
+MAX_OPPOSITE_WICK_RATIO = float(os.getenv("MAX_OPPOSITE_WICK_RATIO", "0.48"))
+SL_ATR_MULTIPLIER = float(os.getenv("SL_ATR_MULTIPLIER", "1.45"))
+MIN_SL_PCT = float(os.getenv("MIN_SL_PCT", "0.0020"))
+GOLD_MIN_SL_PCT = float(os.getenv("GOLD_MIN_SL_PCT", "0.0012"))
 
-# Swing-specific SL & trend thresholds
+# Swing-specific SL & trend thresholds (kept wide & strong)
 SWING_MIN_SL_PCT = float(os.getenv("SWING_MIN_SL_PCT", "0.012"))
 GOLD_SWING_MIN_SL_PCT = float(os.getenv("GOLD_SWING_MIN_SL_PCT", "0.0045"))
 MIN_SWING_ADX_4H = float(os.getenv("MIN_SWING_ADX_4H", "20.0"))
@@ -77,37 +77,37 @@ MIN_SWING_VOLUME_RATIO = float(os.getenv("MIN_SWING_VOLUME_RATIO", "0.95"))
 # Funding rate crowding guard (0.0008 = 0.08%)
 MAX_CROWDED_FUNDING_RATE = float(os.getenv("MAX_CROWDED_FUNDING_RATE", "0.0008"))
 
-# Setup-specific thresholds
-MIN_TREND_BODY_RATIO = float(os.getenv("MIN_TREND_BODY_RATIO", "0.45"))
-MIN_TREND_VOLUME_RATIO = float(os.getenv("MIN_TREND_VOLUME_RATIO", "1.05"))
-MAX_TREND_EXTENSION = float(os.getenv("MAX_TREND_EXTENSION", "2.10"))
+# Balanced setup-specific thresholds for 4 engines
+MIN_TREND_BODY_RATIO = float(os.getenv("MIN_TREND_BODY_RATIO", "0.38"))
+MIN_TREND_VOLUME_RATIO = float(os.getenv("MIN_TREND_VOLUME_RATIO", "0.92"))
+MAX_TREND_EXTENSION = float(os.getenv("MAX_TREND_EXTENSION", "2.40"))
 
-MIN_PULLBACK_BODY_RATIO = float(os.getenv("MIN_PULLBACK_BODY_RATIO", "0.35"))
-MIN_PULLBACK_VOLUME_RATIO = float(os.getenv("MIN_PULLBACK_VOLUME_RATIO", "0.90"))
-MAX_PULLBACK_EXTENSION = float(os.getenv("MAX_PULLBACK_EXTENSION", "2.40"))
+MIN_PULLBACK_BODY_RATIO = float(os.getenv("MIN_PULLBACK_BODY_RATIO", "0.30"))
+MIN_PULLBACK_VOLUME_RATIO = float(os.getenv("MIN_PULLBACK_VOLUME_RATIO", "0.82"))
+MAX_PULLBACK_EXTENSION = float(os.getenv("MAX_PULLBACK_EXTENSION", "2.60"))
 
-MIN_BREAKOUT_BODY_RATIO = float(os.getenv("MIN_BREAKOUT_BODY_RATIO", "0.55"))
-MIN_BREAKOUT_VOLUME_RATIO = float(os.getenv("MIN_BREAKOUT_VOLUME_RATIO", "1.30"))
-MIN_BREAKOUT_15M_VOL_RATIO = float(os.getenv("MIN_BREAKOUT_15M_VOL_RATIO", "0.95"))
+MIN_BREAKOUT_BODY_RATIO = float(os.getenv("MIN_BREAKOUT_BODY_RATIO", "0.45"))
+MIN_BREAKOUT_VOLUME_RATIO = float(os.getenv("MIN_BREAKOUT_VOLUME_RATIO", "1.12"))
+MIN_BREAKOUT_15M_VOL_RATIO = float(os.getenv("MIN_BREAKOUT_15M_VOL_RATIO", "0.85"))
 
-MIN_SMC_BODY_RATIO = float(os.getenv("MIN_SMC_BODY_RATIO", "0.40"))
-MIN_SMC_VOLUME_RATIO = float(os.getenv("MIN_SMC_VOLUME_RATIO", "0.95"))
+MIN_SMC_BODY_RATIO = float(os.getenv("MIN_SMC_BODY_RATIO", "0.32"))
+MIN_SMC_VOLUME_RATIO = float(os.getenv("MIN_SMC_VOLUME_RATIO", "0.85"))
 
 # Pullback RSI windows
 LONG_PULLBACK_RSI_MIN = 28.0
-LONG_PULLBACK_RSI_MAX = 65.0
-SHORT_PULLBACK_RSI_MIN = 35.0
+LONG_PULLBACK_RSI_MAX = 66.0
+SHORT_PULLBACK_RSI_MIN = 34.0
 SHORT_PULLBACK_RSI_MAX = 72.0
 
 # Breakout RSI anti-exhaustion guards
-LONG_BREAKOUT_RSI_MAX = 68.0
-SHORT_BREAKOUT_RSI_MIN = 32.0
+LONG_BREAKOUT_RSI_MAX = 70.0
+SHORT_BREAKOUT_RSI_MIN = 30.0
 
 # Market structure settings
 PIVOT_LEFT = 3
 PIVOT_RIGHT = 3
 STRUCTURE_MAX_AGE = 6
-STRUCTURE_ATR_BUFFER = 0.04
+STRUCTURE_ATR_BUFFER = 0.03
 
 
 # ============================================================
@@ -549,11 +549,11 @@ def classify_market_regime(d4, d1, d15, d5):
     range_high = float(recent15.high.max())
     range_low = float(recent15.low.min())
     atr15 = max(float(c15.atr), 1e-12)
-    tight_consolidation = ((range_high - range_low) / atr15) < 4.2 and float(c15.get("volatility_expansion", 1.0)) <= 1.08
+    tight_consolidation = ((range_high - range_low) / atr15) < 4.5 and float(c15.get("volatility_expansion", 1.0)) <= 1.15
 
-    if trend4 == "BULLISH" and trend1 == "BULLISH" and max(adx5, adx15) >= 18.0:
+    if trend4 == "BULLISH" and trend1 == "BULLISH" and max(adx5, adx15) >= 16.0:
         regime = "TREND_UP"
-    elif trend4 == "BEARISH" and trend1 == "BEARISH" and max(adx5, adx15) >= 18.0:
+    elif trend4 == "BEARISH" and trend1 == "BEARISH" and max(adx5, adx15) >= 16.0:
         regime = "TREND_DOWN"
     elif tight_consolidation and vol_exp >= MIN_VOLATILITY_EXPANSION:
         regime = "BREAKOUT_READY"
@@ -561,7 +561,7 @@ def classify_market_regime(d4, d1, d15, d5):
         regime = "PULLBACK_BOUNCE"
     elif float(c5.close) < float(c5.open) and (trend4 == "BULLISH" or float(c5.close) > float(c5.ema50)):
         regime = "PULLBACK_DOWN"
-    elif vol_exp < MIN_VOLATILITY_EXPANSION:
+    elif vol_exp < 0.92:
         regime = "RANGE_LOW_VOL"
     else:
         regime = "TRANSITION"
@@ -588,7 +588,7 @@ def build_levels_from_risk(entry, sl, atr, rr1, rr2, rr3, side, symbol="", is_sw
         atr_floor = atr * 1.5
     else:
         min_pct = GOLD_MIN_SL_PCT if symbol == GOLD else MIN_SL_PCT
-        atr_floor = atr * 0.85
+        atr_floor = atr * 0.75
 
     if side == "LONG":
         risk = max(entry - sl, max(atr_floor, entry * min_pct))
@@ -621,39 +621,39 @@ def setup_levels(df5, side, setup_type, symbol=""):
 
     if setup_type == "TREND":
         if side == "LONG":
-            raw_sl = min(swing_low - 0.40 * atr, entry - SL_ATR_MULTIPLIER * atr)
-            sl = max(raw_sl, entry - 2.3 * atr)
+            raw_sl = min(swing_low - 0.30 * atr, entry - 1.45 * atr)
+            sl = max(raw_sl, entry - 1.95 * atr)
         else:
-            raw_sl = max(swing_high + 0.40 * atr, entry + SL_ATR_MULTIPLIER * atr)
-            sl = min(raw_sl, entry + 2.3 * atr)
-        return build_levels_from_risk(entry, sl, atr, 1.8, 3.2, 5.0, side, symbol=symbol)
+            raw_sl = max(swing_high + 0.30 * atr, entry + 1.45 * atr)
+            sl = min(raw_sl, entry + 1.95 * atr)
+        return build_levels_from_risk(entry, sl, atr, 1.2, 2.0, 3.0, side, symbol=symbol)
 
     if setup_type == "PULLBACK":
         if side == "LONG":
-            raw_sl = min(swing_low - 0.35 * atr, entry - 1.45 * atr)
-            sl = max(raw_sl, entry - 2.1 * atr)
+            raw_sl = min(swing_low - 0.25 * atr, entry - 1.25 * atr)
+            sl = max(raw_sl, entry - 1.75 * atr)
         else:
-            raw_sl = max(swing_high + 0.35 * atr, entry + 1.45 * atr)
-            sl = min(raw_sl, entry + 2.1 * atr)
-        return build_levels_from_risk(entry, sl, atr, 1.3, 2.3, 3.6, side, symbol=symbol)
+            raw_sl = max(swing_high + 0.25 * atr, entry + 1.25 * atr)
+            sl = min(raw_sl, entry + 1.75 * atr)
+        return build_levels_from_risk(entry, sl, atr, 1.0, 1.7, 2.5, side, symbol=symbol)
 
     if setup_type == "BREAKOUT":
         if side == "LONG":
-            raw_sl = min(swing_low - 0.40 * atr, entry - 1.6 * atr)
-            sl = max(raw_sl, entry - 2.3 * atr)
+            raw_sl = min(swing_low - 0.30 * atr, entry - 1.35 * atr)
+            sl = max(raw_sl, entry - 1.90 * atr)
         else:
-            raw_sl = max(swing_high + 0.40 * atr, entry + 1.6 * atr)
-            sl = min(raw_sl, entry + 2.3 * atr)
-        return build_levels_from_risk(entry, sl, atr, 1.6, 2.9, 4.5, side, symbol=symbol)
+            raw_sl = max(swing_high + 0.30 * atr, entry + 1.35 * atr)
+            sl = min(raw_sl, entry + 1.90 * atr)
+        return build_levels_from_risk(entry, sl, atr, 1.2, 2.0, 2.9, side, symbol=symbol)
 
     min_pct = GOLD_MIN_SL_PCT if symbol == GOLD else MIN_SL_PCT
     if side == "LONG":
-        raw_sl = min(swing_low - 0.35 * atr, entry - max(SL_ATR_MULTIPLIER * atr, entry * min_pct))
-        sl = max(raw_sl, entry - 2.4 * atr)
+        raw_sl = min(swing_low - 0.25 * atr, entry - max(1.40 * atr, entry * min_pct))
+        sl = max(raw_sl, entry - 2.00 * atr)
     else:
-        raw_sl = max(swing_high + 0.35 * atr, entry + max(SL_ATR_MULTIPLIER * atr, entry * min_pct))
-        sl = min(raw_sl, entry + 2.4 * atr)
-    return build_levels_from_risk(entry, sl, atr, 1.8, 3.5, 5.5, side, symbol=symbol)
+        raw_sl = max(swing_high + 0.25 * atr, entry + max(1.40 * atr, entry * min_pct))
+        sl = min(raw_sl, entry + 2.00 * atr)
+    return build_levels_from_risk(entry, sl, atr, 1.3, 2.2, 3.2, side, symbol=symbol)
 
 
 def swing_levels(d1, d5, side, symbol=""):
@@ -691,8 +691,8 @@ def evaluate_trend_engine(symbol, d4, d1, d15, d5, regime_info, funding_rate, re
 
     trend4 = regime_info["trend4"]
     trend1 = regime_info["trend1"]
-    m15_bull = float(c15.close) >= float(c15.ema21) and float(c15.rsi) >= 48.0
-    m15_bear = float(c15.close) <= float(c15.ema21) and float(c15.rsi) <= 52.0
+    m15_bull = float(c15.close) >= float(c15.ema21) and float(c15.rsi) >= 46.0
+    m15_bear = float(c15.close) <= float(c15.ema21) and float(c15.rsi) <= 54.0
 
     side = None
     if (
@@ -700,9 +700,9 @@ def evaluate_trend_engine(symbol, d4, d1, d15, d5, regime_info, funding_rate, re
         and trend1 == "BULLISH"
         and m15_bull
         and price > open_p
-        and price >= float(prev.close)
-        and 46.0 <= rsi <= 70.0
-        and (recent_high - price) / atr <= 1.2
+        and price >= float(prev.close) * 0.9995
+        and 44.0 <= rsi <= 72.0
+        and (recent_high - price) / atr <= 1.5
     ):
         side = "LONG"
     elif (
@@ -710,9 +710,9 @@ def evaluate_trend_engine(symbol, d4, d1, d15, d5, regime_info, funding_rate, re
         and trend1 == "BEARISH"
         and m15_bear
         and price < open_p
-        and price <= float(prev.close)
-        and 30.0 <= rsi <= 54.0
-        and (price - recent_low) / atr <= 1.2
+        and price <= float(prev.close) * 1.0005
+        and 28.0 <= rsi <= 56.0
+        and (price - recent_low) / atr <= 1.5
     ):
         side = "SHORT"
 
@@ -763,27 +763,27 @@ def evaluate_pullback_engine(symbol, d1, d5, regime_info, funding_rate, reasons)
 
     bullish_context = (
         trend4 == "BULLISH"
-        and trend1 == "BULLISH"
-        and (-1.5 <= h1_change <= 1.0)
+        and trend1 in ("BULLISH", "MIXED")
+        and (-2.2 <= h1_change <= 1.5)
         and price > float(d1.iloc[-1].ema50)
     )
     bearish_context = (
         trend4 == "BEARISH"
         and trend1 in ("BEARISH", "MIXED")
-        and (-1.0 <= h1_change <= 1.5)
+        and (-1.5 <= h1_change <= 2.2)
         and price < float(d1.iloc[-1].ema50)
     )
 
     long_bounce = (
         bullish_context
         and (price > open_p)
-        and (price > float(prev.high) or price > float(prev.close))
+        and (price >= float(prev.close))
         and (LONG_PULLBACK_RSI_MIN <= rsi <= LONG_PULLBACK_RSI_MAX)
     )
     short_down = (
         bearish_context
         and (price < open_p)
-        and (price < float(prev.low) or price < float(prev.close))
+        and (price <= float(prev.close))
         and (SHORT_PULLBACK_RSI_MIN <= rsi <= SHORT_PULLBACK_RSI_MAX)
     )
 
@@ -823,10 +823,6 @@ def evaluate_pullback_engine(symbol, d1, d5, regime_info, funding_rate, reasons)
 
 
 def evaluate_breakout_engine(symbol, d15, d5, regime_info, funding_rate, reasons):
-    if regime_info["regime"] == "TRANSITION":
-        reasons["breakout_transition_skip"] += 1
-        return None
-
     c5 = d5.iloc[-1]
     c15 = d15.iloc[-1]
     price = float(c5.close)
@@ -839,16 +835,16 @@ def evaluate_breakout_engine(symbol, d15, d5, regime_info, funding_rate, reasons
     side = None
     if (
         price > open_p
-        and price > range_high + 0.08 * atr5
-        and float(c15.close) > range_high
+        and price > range_high + 0.04 * atr5
+        and float(c15.close) > range_high * 0.999
         and rsi5 <= LONG_BREAKOUT_RSI_MAX
         and regime_info["trend4"] != "BEARISH"
     ):
         side = "LONG"
     elif (
         price < open_p
-        and price < range_low - 0.08 * atr5
-        and float(c15.close) < range_low
+        and price < range_low - 0.04 * atr5
+        and float(c15.close) < range_low * 1.001
         and rsi5 >= SHORT_BREAKOUT_RSI_MIN
         and regime_info["trend4"] != "BULLISH"
     ):
@@ -863,7 +859,7 @@ def evaluate_breakout_engine(symbol, d15, d5, regime_info, funding_rate, reasons
     if float(c15.volume_ratio) < MIN_BREAKOUT_15M_VOL_RATIO:
         reasons["breakout_weak_15m_vol"] += 1
         return None
-    if is_trap_candle(c5, side, max_wick_ratio=0.38):
+    if is_trap_candle(c5, side, max_wick_ratio=0.44):
         reasons["breakout_wick_trap"] += 1
         return None
     if float(c5.volume_ratio) < MIN_BREAKOUT_VOLUME_RATIO or float(c5.body_ratio) < MIN_BREAKOUT_BODY_RATIO:
@@ -893,16 +889,16 @@ def evaluate_smc_engine(symbol, d15, d5, regime_info, funding_rate, reasons):
     pd_zone = premium_discount(d15)
     liquidity = liquidity_analysis(d15)
 
-    bearish_breakdown = regime_info["regime"] == "TREND_DOWN" or structure["bos_down"]
-    bullish_breakout = regime_info["regime"] == "TREND_UP" or structure["bos_up"]
+    bearish_breakdown = regime_info["regime"] == "TREND_DOWN" and structure["bos_down"]
+    bullish_breakout = regime_info["regime"] == "TREND_UP" and structure["bos_up"]
 
     side = None
     if (
         pd_zone["zone"] == "DISCOUNT"
         and not bearish_breakdown
-        and (structure["choch_up"] or (liquidity["sweep_low"] and regime_info["trend4"] == "BULLISH"))
+        and (structure["choch_up"] or structure["bos_up"] or (liquidity["sweep_low"] and regime_info["trend4"] != "BEARISH"))
         and float(c15.close) > float(c15.open)
-        and float(c5.rsi) <= 65.0
+        and float(c5.rsi) <= 67.0
     ):
         side = "LONG"
 
@@ -910,9 +906,9 @@ def evaluate_smc_engine(symbol, d15, d5, regime_info, funding_rate, reasons):
         not side
         and pd_zone["zone"] == "PREMIUM"
         and not bullish_breakout
-        and (structure["choch_down"] or (liquidity["sweep_high"] and regime_info["trend4"] == "BEARISH"))
+        and (structure["choch_down"] or structure["bos_down"] or (liquidity["sweep_high"] and regime_info["trend4"] != "BULLISH"))
         and float(c15.close) < float(c15.open)
-        and float(c5.rsi) >= 35.0
+        and float(c5.rsi) >= 33.0
     ):
         side = "SHORT"
 
@@ -978,7 +974,6 @@ def evaluate_swing_engine(symbol, d4, d1, d15, d5, regime_info, funding_rate, re
     rsi1 = float(c1.rsi)
     atr1 = max(float(c1.atr), 1e-12)
 
-    # Pullback-to-value zone on 1H EMA21/EMA50 + fresh continuation close
     near_1h_value = abs(float(c1.close) - float(c1.ema21)) <= 1.8 * atr1
     m15_bull = float(c15.close) > float(c15.ema21)
     m15_bear = float(c15.close) < float(c15.ema21)
@@ -1065,7 +1060,6 @@ def analyze_symbol_multi_setup(symbol, d4, d1, d15, d5, funding_rate):
 
     regime_info = classify_market_regime(d4, d1, d15, d5)
 
-    # Swing engine evaluates 4H/1H independently even if 5M volatility is temporarily quiet
     swing_sig = evaluate_swing_engine(symbol, d4, d1, d15, d5, regime_info, funding_rate, reasons)
 
     signals = []

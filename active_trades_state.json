@@ -101,23 +101,11 @@
     "engine": "ZONE",
     "side": "SHORT",
     "entry": 0.05897,
-    "sl": 0.059257088722742886,
+    "sl": 0.05897,
     "tp1": 0.05865420240498283,
     "tp2": 0.05842453142678852,
     "tp3": 0.05816615157631993,
-    "be_alerted": false,
-    "tp2_alerted": false
-  },
-  "ZONE:XRPUSDT:LONG:1796229600000": {
-    "symbol": "XRPUSDT",
-    "engine": "ZONE",
-    "side": "LONG",
-    "entry": 0.9368,
-    "sl": 0.9327770106394645,
-    "tp1": 0.941225288296589,
-    "tp2": 0.9444436797850173,
-    "tp3": 0.9480643702094993,
-    "be_alerted": false,
+    "be_alerted": true,
     "tp2_alerted": false
   }
 }

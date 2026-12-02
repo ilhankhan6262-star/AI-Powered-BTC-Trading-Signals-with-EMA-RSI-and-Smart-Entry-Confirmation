@@ -11,9 +11,9 @@ import numpy as np
 
 
 # ============================================================
-# MASTER GOLD + TOP 10 CRYPTO MULTI-SETUP BOT v6.5
+# MASTER GOLD + TOP 10 CRYPTO MULTI-SETUP BOT v6.6
 # (Market Regime Classifier + Trend, HTF-Aligned Pullback,
-#  Breakout, SMC Liquidity Sweep & Swing Trading Engines)
+#  Breakout, SMC Liquidity Sweep, Swing & Zone Engines)
 # Bitget USDT-M Futures
 # 4H / 1H / 15M / 5M
 # ALERT ONLY - NO AUTOMATIC TRADING
@@ -77,7 +77,7 @@ MIN_SWING_VOLUME_RATIO = float(os.getenv("MIN_SWING_VOLUME_RATIO", "0.95"))
 # Funding rate crowding guard (0.0008 = 0.08%)
 MAX_CROWDED_FUNDING_RATE = float(os.getenv("MAX_CROWDED_FUNDING_RATE", "0.0008"))
 
-# Balanced setup-specific thresholds for 4 engines
+# Balanced setup-specific thresholds
 MIN_TREND_BODY_RATIO = float(os.getenv("MIN_TREND_BODY_RATIO", "0.38"))
 MIN_TREND_VOLUME_RATIO = float(os.getenv("MIN_TREND_VOLUME_RATIO", "0.92"))
 MAX_TREND_EXTENSION = float(os.getenv("MAX_TREND_EXTENSION", "2.40"))
@@ -92,6 +92,13 @@ MIN_BREAKOUT_15M_VOL_RATIO = float(os.getenv("MIN_BREAKOUT_15M_VOL_RATIO", "0.85
 
 MIN_SMC_BODY_RATIO = float(os.getenv("MIN_SMC_BODY_RATIO", "0.32"))
 MIN_SMC_VOLUME_RATIO = float(os.getenv("MIN_SMC_VOLUME_RATIO", "0.85"))
+
+# Bounce Zone & Down Zone engine thresholds
+MIN_ZONE_BODY_RATIO = float(os.getenv("MIN_ZONE_BODY_RATIO", "0.34"))
+MIN_ZONE_VOLUME_RATIO = float(os.getenv("MIN_ZONE_VOLUME_RATIO", "0.88"))
+ZONE_PROXIMITY_ATR = float(os.getenv("ZONE_PROXIMITY_ATR", "0.85"))
+LONG_ZONE_RSI_MAX = float(os.getenv("LONG_ZONE_RSI_MAX", "65.0"))
+SHORT_ZONE_RSI_MIN = float(os.getenv("SHORT_ZONE_RSI_MIN", "35.0"))
 
 # Pullback RSI windows
 LONG_PULLBACK_RSI_MIN = 28.0
@@ -162,7 +169,7 @@ logging.basicConfig(
 log = logging.getLogger("master-multi-setup-bot")
 
 SESSION = requests.Session()
-SESSION.headers.update({"User-Agent": "Master-Multi-Setup-Bot/6.5"})
+SESSION.headers.update({"User-Agent": "Master-Multi-Setup-Bot/6.6"})
 
 API_LOCK = threading.Lock()
 LAST_API_CALL = 0.0
@@ -646,6 +653,15 @@ def setup_levels(df5, side, setup_type, symbol=""):
             sl = min(raw_sl, entry + 1.90 * atr)
         return build_levels_from_risk(entry, sl, atr, 1.2, 2.0, 2.9, side, symbol=symbol)
 
+    if setup_type == "ZONE":
+        if side == "LONG":
+            raw_sl = min(swing_low - 0.30 * atr, entry - 1.35 * atr)
+            sl = max(raw_sl, entry - 1.85 * atr)
+        else:
+            raw_sl = max(swing_high + 0.30 * atr, entry + 1.35 * atr)
+            sl = min(raw_sl, entry + 1.85 * atr)
+        return build_levels_from_risk(entry, sl, atr, 1.1, 1.9, 2.8, side, symbol=symbol)
+
     min_pct = GOLD_MIN_SL_PCT if symbol == GOLD else MIN_SL_PCT
     if side == "LONG":
         raw_sl = min(swing_low - 0.25 * atr, entry - max(1.40 * atr, entry * min_pct))
@@ -675,7 +691,7 @@ def swing_levels(d1, d5, side, symbol=""):
 
 
 # ============================================================
-# 5 SPECIALIZED SIGNAL ENGINES
+# 6 SPECIALIZED SIGNAL ENGINES
 # ============================================================
 
 def evaluate_trend_engine(symbol, d4, d1, d15, d5, regime_info, funding_rate, reasons):
@@ -955,6 +971,87 @@ def evaluate_smc_engine(symbol, d15, d5, regime_info, funding_rate, reasons):
     }
 
 
+def evaluate_zone_engine(symbol, d15, d5, regime_info, funding_rate, reasons):
+    """Identifies Bounce Zones (LONG) and Down Zones (SHORT) from swing levels, liquidity & EMA rejection."""
+    c5 = d5.iloc[-1]
+    prev5 = d5.iloc[-2]
+    price = float(c5.close)
+    open_p = float(c5.open)
+    low_p = float(c5.low)
+    high_p = float(c5.high)
+    rsi5 = float(c5.rsi)
+    atr5 = max(float(c5.atr), 1e-12)
+
+    recent15 = d15.iloc[-25:-1]
+    support_zone = float(recent15.low.min())
+    resistance_zone = float(recent15.high.max())
+    liq15 = liquidity_analysis(d15, lookback=20)
+    ema21_15 = float(d15.iloc[-1].ema21)
+    ema50_15 = float(d15.iloc[-1].ema50)
+
+    near_bounce_zone = (
+        abs(low_p - support_zone) <= ZONE_PROXIMITY_ATR * atr5
+        or abs(low_p - ema21_15) <= 0.55 * atr5
+        or abs(low_p - ema50_15) <= 0.55 * atr5
+        or bool(liq15["sweep_low"])
+    )
+    near_down_zone = (
+        abs(high_p - resistance_zone) <= ZONE_PROXIMITY_ATR * atr5
+        or abs(high_p - ema21_15) <= 0.55 * atr5
+        or abs(high_p - ema50_15) <= 0.55 * atr5
+        or bool(liq15["sweep_high"])
+    )
+
+    bounce_trigger = (
+        near_bounce_zone
+        and price > open_p
+        and price >= float(prev5.close) * 0.9995
+        and low_p <= float(prev5.low) * 1.002
+        and rsi5 <= LONG_ZONE_RSI_MAX
+        and regime_info["trend4"] != "BEARISH"
+    )
+    down_trigger = (
+        near_down_zone
+        and price < open_p
+        and price <= float(prev5.close) * 1.0005
+        and high_p >= float(prev5.high) * 0.998
+        and rsi5 >= SHORT_ZONE_RSI_MIN
+        and regime_info["trend4"] != "BULLISH"
+    )
+
+    if not bounce_trigger and not down_trigger:
+        reasons["zone_no_setup"] += 1
+        return None
+
+    side = "LONG" if bounce_trigger else "SHORT"
+    if is_crowded_funding(side, funding_rate):
+        reasons["crowded_funding_skip"] += 1
+        return None
+    if is_trap_candle(c5, side, max_wick_ratio=0.45):
+        reasons["zone_wick_trap"] += 1
+        return None
+    if float(c5.volume_ratio) < MIN_ZONE_VOLUME_RATIO or float(c5.body_ratio) < MIN_ZONE_BODY_RATIO:
+        reasons["zone_weak_candle"] += 1
+        return None
+
+    zone_type = "BOUNCE ZONE" if side == "LONG" else "DOWN ZONE"
+    zone_ref = support_zone if side == "LONG" else resistance_zone
+    levels = setup_levels(d5, side, "ZONE", symbol=symbol)
+    return {
+        "engine": "ZONE",
+        "symbol": symbol,
+        "side": side,
+        "score": 8,
+        **levels,
+        "candle_ts": int(c5.timestamp),
+        "regime": regime_info["regime"],
+        "rsi5": rsi5,
+        "volume_ratio5": float(c5.volume_ratio),
+        "confirmation": f"{zone_type} Rejection ({side}) near {fmt(zone_ref)} / 15M EMA",
+        "funding_rate": funding_rate,
+    }
+
+
 def evaluate_swing_engine(symbol, d4, d1, d15, d5, regime_info, funding_rate, reasons):
     """Multi-day / multi-session Swing Trading engine using 4H + 1H trend & structure."""
     c4 = d4.iloc[-1]
@@ -1052,6 +1149,9 @@ def analyze_symbol_multi_setup(symbol, d4, d1, d15, d5, funding_rate):
         "smc_wick_trap": 0,
         "smc_weak_candle": 0,
         "smc_low_score": 0,
+        "zone_no_setup": 0,
+        "zone_wick_trap": 0,
+        "zone_weak_candle": 0,
         "swing_sideways_skip": 0,
         "swing_no_setup": 0,
         "swing_wick_trap": 0,
@@ -1076,6 +1176,7 @@ def analyze_symbol_multi_setup(symbol, d4, d1, d15, d5, funding_rate):
         lambda: evaluate_pullback_engine(symbol, d1, d5, regime_info, funding_rate, reasons),
         lambda: evaluate_breakout_engine(symbol, d15, d5, regime_info, funding_rate, reasons),
         lambda: evaluate_smc_engine(symbol, d15, d5, regime_info, funding_rate, reasons),
+        lambda: evaluate_zone_engine(symbol, d15, d5, regime_info, funding_rate, reasons),
     ):
         sig = evaluator()
         if sig:
@@ -1265,6 +1366,7 @@ def build_signal_message(signal):
         "PULLBACK": "🔄 DUAL-SIDE PULLBACK SIGNAL",
         "BREAKOUT": "⚡ BREAKOUT EXPANSION SIGNAL",
         "SMC": "🎯 SMC LIQUIDITY & STRUCTURE SIGNAL",
+        "ZONE": "🧱 BOUNCE / DOWN ZONE SIGNAL",
         "SWING": "🌊 SWING TRADING SIGNAL (HTF 4H/1H)",
     }
     header = engine_titles.get(signal["engine"], "📊 MULTI-SETUP SIGNAL")
@@ -1364,7 +1466,7 @@ def is_in_direction_cooldown(cooldowns, engine, symbol, side, now_ts):
 
 
 def main():
-    log.info("Running Master SMC & Multi-Regime Bot v6.5 (Trend, Pullback, Breakout, SMC & Swing)")
+    log.info("Running Master SMC & Multi-Regime Bot v6.6 (Trend, Pullback, Breakout, SMC, Zone & Swing)")
     if not TOKEN or not CHAT_ID:
         log.warning("Telegram credentials not set (TOKEN=%s, CHAT_ID=%s)", bool(TOKEN), bool(CHAT_ID))
 

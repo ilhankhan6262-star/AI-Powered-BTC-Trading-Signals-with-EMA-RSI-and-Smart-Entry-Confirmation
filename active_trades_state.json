@@ -106,17 +106,5 @@
     "tp3": 3567.169793529213,
     "be_alerted": false,
     "tp2_alerted": false
-  },
-  "SMC:DOGEUSDT:SHORT:1796189400000": {
-    "symbol": "DOGEUSDT",
-    "engine": "SMC",
-    "side": "SHORT",
-    "entry": 0.05937,
-    "sl": 0.05954391336734566,
-    "tp1": 0.059056955938777814,
-    "tp2": 0.0587613032142902,
-    "tp3": 0.05841347647959888,
-    "be_alerted": false,
-    "tp2_alerted": false
   }
 }

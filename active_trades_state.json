@@ -98,30 +98,6 @@
     "ETHUSDT:SHORT": 1796299382,
     "ANTUSDT:SHORT": 1796299382
   },
-  "TREND:BTCUSDT:SHORT:1796298900000": {
-    "symbol": "BTCUSDT",
-    "engine": "TREND",
-    "side": "SHORT",
-    "entry": 52493.0,
-    "sl": 53153.35763741601,
-    "tp1": 51700.570835100785,
-    "tp2": 51172.28472516798,
-    "tp3": 50511.92708775197,
-    "be_alerted": false,
-    "tp2_alerted": false
-  },
-  "TREND:XRPUSDT:SHORT:1796298900000": {
-    "symbol": "XRPUSDT",
-    "engine": "TREND",
-    "side": "SHORT",
-    "entry": 0.8699,
-    "sl": 0.878438314774461,
-    "tp1": 0.8596540222706468,
-    "tp2": 0.852823370451078,
-    "tp3": 0.844285055676617,
-    "be_alerted": false,
-    "tp2_alerted": false
-  },
   "SMC:EVAAUSDT:LONG:1796298300000": {
     "symbol": "EVAAUSDT",
     "engine": "SMC",

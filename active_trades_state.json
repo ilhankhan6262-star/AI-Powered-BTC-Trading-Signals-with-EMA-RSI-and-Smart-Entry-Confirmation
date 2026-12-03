@@ -85,7 +85,7 @@
     "be_alerted": false
   },
   "_direction_cooldowns": {
-    "EVAAUSDT:LONG": 1796113190,
+    "EVAAUSDT:LONG": 1796257072,
     "ADAUSDT:SHORT": 1796060159,
     "XAUUSDT:SHORT": 1796190638,
     "BTCUSDT:SHORT": 1796045703,
@@ -95,5 +95,17 @@
     "XAUUSDT:LONG": 1796188821,
     "DOGEUSDT:SHORT": 1796221694,
     "XRPUSDT:LONG": 1796229938
+  },
+  "TREND:EVAAUSDT:LONG:1796256600000": {
+    "symbol": "EVAAUSDT",
+    "engine": "TREND",
+    "side": "LONG",
+    "entry": 18.7907,
+    "sl": 18.215002611997274,
+    "tp1": 19.481536865603275,
+    "tp2": 19.942094776005455,
+    "tp3": 20.51779216400818,
+    "be_alerted": false,
+    "tp2_alerted": false
   }
 }

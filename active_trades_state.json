@@ -87,7 +87,7 @@
   "_direction_cooldowns": {
     "EVAAUSDT:LONG": 1796299382,
     "ADAUSDT:SHORT": 1796060159,
-    "XAUUSDT:SHORT": 1796273707,
+    "XAUUSDT:SHORT": 1796342374,
     "BTCUSDT:SHORT": 1796299382,
     "XRPUSDT:SHORT": 1796299382,
     "ETHUSDT:LONG": 1796049190,
@@ -96,7 +96,8 @@
     "DOGEUSDT:SHORT": 1796221694,
     "XRPUSDT:LONG": 1796229938,
     "ETHUSDT:SHORT": 1796299382,
-    "ANTUSDT:SHORT": 1796299382
+    "ANTUSDT:SHORT": 1796299382,
+    "BNBUSDT:SHORT": 1796342374
   },
   "SMC:EVAAUSDT:LONG:1796298300000": {
     "symbol": "EVAAUSDT",
@@ -107,6 +108,30 @@
     "tp1": 8.640770774062663,
     "tp2": 9.312704386875277,
     "tp3": 10.059297290000401,
+    "be_alerted": false,
+    "tp2_alerted": false
+  },
+  "ZONE:XAUUSDT:SHORT:1796341800000": {
+    "symbol": "XAUUSDT",
+    "engine": "ZONE",
+    "side": "SHORT",
+    "entry": 3736.93,
+    "sl": 3741.86441005985,
+    "tp1": 3731.502148934165,
+    "tp2": 3727.5546208862847,
+    "tp3": 3723.1136518324197,
+    "be_alerted": false,
+    "tp2_alerted": false
+  },
+  "ZONE:BNBUSDT:SHORT:1796341800000": {
+    "symbol": "BNBUSDT",
+    "engine": "ZONE",
+    "side": "SHORT",
+    "entry": 520.51,
+    "sl": 523.3072411375151,
+    "tp1": 517.4330347487333,
+    "tp2": 515.1952418387212,
+    "tp3": 512.6777248149576,
     "be_alerted": false,
     "tp2_alerted": false
   }

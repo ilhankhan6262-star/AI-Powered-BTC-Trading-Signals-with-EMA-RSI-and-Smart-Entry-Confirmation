@@ -110,18 +110,6 @@
     "be_alerted": false,
     "tp2_alerted": false
   },
-  "TREND:ETHUSDT:SHORT:1796298900000": {
-    "symbol": "ETHUSDT",
-    "engine": "TREND",
-    "side": "SHORT",
-    "entry": 1521.2,
-    "sl": 1533.7793882225603,
-    "tp1": 1506.1047341329277,
-    "tp2": 1496.0412235548795,
-    "tp3": 1483.4618353323192,
-    "be_alerted": false,
-    "tp2_alerted": false
-  },
   "TREND:XRPUSDT:SHORT:1796298900000": {
     "symbol": "XRPUSDT",
     "engine": "TREND",
@@ -131,18 +119,6 @@
     "tp1": 0.8596540222706468,
     "tp2": 0.852823370451078,
     "tp3": 0.844285055676617,
-    "be_alerted": false,
-    "tp2_alerted": false
-  },
-  "ZONE:ANTUSDT:SHORT:1796298900000": {
-    "symbol": "ANTUSDT",
-    "engine": "ZONE",
-    "side": "SHORT",
-    "entry": 114.63,
-    "sl": 115.67005658624309,
-    "tp1": 113.4859377551326,
-    "tp2": 112.65389248613812,
-    "tp3": 111.71784155851932,
     "be_alerted": false,
     "tp2_alerted": false
   },

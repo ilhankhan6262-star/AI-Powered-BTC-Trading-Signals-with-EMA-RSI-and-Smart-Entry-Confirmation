@@ -87,13 +87,38 @@
   "_direction_cooldowns": {
     "EVAAUSDT:LONG": 1796257072,
     "ADAUSDT:SHORT": 1796060159,
-    "XAUUSDT:SHORT": 1796190638,
+    "XAUUSDT:SHORT": 1796273707,
     "BTCUSDT:SHORT": 1796045703,
     "XRPUSDT:SHORT": 1796045703,
     "ETHUSDT:LONG": 1796049190,
     "ADAUSDT:LONG": 1796049190,
     "XAUUSDT:LONG": 1796188821,
     "DOGEUSDT:SHORT": 1796221694,
-    "XRPUSDT:LONG": 1796229938
+    "XRPUSDT:LONG": 1796229938,
+    "ETHUSDT:SHORT": 1796273707
+  },
+  "ZONE:XAUUSDT:SHORT:1796273400000": {
+    "symbol": "XAUUSDT",
+    "engine": "ZONE",
+    "side": "SHORT",
+    "entry": 3660.13,
+    "sl": 3669.133385237591,
+    "tp1": 3650.22627623865,
+    "tp2": 3643.0235680485775,
+    "tp3": 3634.9205213347454,
+    "be_alerted": false,
+    "tp2_alerted": false
+  },
+  "TREND:ETHUSDT:SHORT:1796273400000": {
+    "symbol": "ETHUSDT",
+    "engine": "TREND",
+    "side": "SHORT",
+    "entry": 1650.07,
+    "sl": 1657.3513806438461,
+    "tp1": 1641.3323432273844,
+    "tp2": 1635.5072387123075,
+    "tp3": 1628.2258580684613,
+    "be_alerted": false,
+    "tp2_alerted": false
   }
 }

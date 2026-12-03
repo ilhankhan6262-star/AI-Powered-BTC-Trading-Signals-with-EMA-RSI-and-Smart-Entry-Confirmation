@@ -96,17 +96,5 @@
     "DOGEUSDT:SHORT": 1796221694,
     "XRPUSDT:LONG": 1796229938,
     "ETHUSDT:SHORT": 1796273707
-  },
-  "SMC:EVAAUSDT:LONG:1796280300000": {
-    "symbol": "EVAAUSDT",
-    "engine": "SMC",
-    "side": "LONG",
-    "entry": 11.9246,
-    "sl": 11.022854625086815,
-    "tp1": 13.09686898738714,
-    "tp2": 13.908439824809006,
-    "tp3": 14.810185199722191,
-    "be_alerted": false,
-    "tp2_alerted": false
   }
 }

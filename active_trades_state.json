@@ -95,17 +95,5 @@
     "XAUUSDT:LONG": 1796188821,
     "DOGEUSDT:SHORT": 1796221694,
     "XRPUSDT:LONG": 1796229938
-  },
-  "TREND:EVAAUSDT:LONG:1796256600000": {
-    "symbol": "EVAAUSDT",
-    "engine": "TREND",
-    "side": "LONG",
-    "entry": 18.7907,
-    "sl": 18.215002611997274,
-    "tp1": 19.481536865603275,
-    "tp2": 19.942094776005455,
-    "tp3": 20.51779216400818,
-    "be_alerted": false,
-    "tp2_alerted": false
   }
 }

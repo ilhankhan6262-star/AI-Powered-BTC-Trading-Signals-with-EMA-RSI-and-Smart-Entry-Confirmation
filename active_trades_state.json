@@ -170,12 +170,12 @@
     "engine": "TREND",
     "side": "SHORT",
     "entry": 501.25,
-    "sl": 501.25,
+    "sl": 495.3939748730266,
     "tp1": 495.3939748730266,
     "tp2": 491.48995812171097,
     "tp3": 486.60993718256645,
     "be_alerted": true,
-    "tp2_alerted": false
+    "tp2_alerted": true
   },
   "TREND:SOLUSDT:SHORT:1796395500000": {
     "symbol": "SOLUSDT",
@@ -206,11 +206,11 @@
     "engine": "TREND",
     "side": "SHORT",
     "entry": 0.1377,
-    "sl": 0.1390919318852755,
+    "sl": 0.1377,
     "tp1": 0.13602968173766938,
     "tp2": 0.13491613622944898,
     "tp3": 0.13352420434417347,
-    "be_alerted": false,
+    "be_alerted": true,
     "tp2_alerted": false
   }
 }

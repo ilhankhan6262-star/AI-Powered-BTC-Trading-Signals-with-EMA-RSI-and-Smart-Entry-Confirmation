@@ -101,7 +101,8 @@
     "AVAXUSDT:SHORT": 1796359866,
     "LINKUSDT:SHORT": 1796359866,
     "SWING:BNBUSDT:SHORT": 1796371840,
-    "SWING:DOGEUSDT:SHORT": 1796371840
+    "SWING:DOGEUSDT:SHORT": 1796371840,
+    "ZECUSDT:LONG": 1796379828
   },
   "SMC:EVAAUSDT:LONG:1796298300000": {
     "symbol": "EVAAUSDT",
@@ -172,6 +173,18 @@
     "tp1": 0.04963648979660019,
     "tp2": 0.044494330613540356,
     "tp3": 0.038209469389800556,
+    "be_alerted": false,
+    "tp2_alerted": false
+  },
+  "ZONE:ZECUSDT:LONG:1796379300000": {
+    "symbol": "ZECUSDT",
+    "engine": "ZONE",
+    "side": "LONG",
+    "entry": 910.45,
+    "sl": 898.1050280630946,
+    "tp1": 924.0294691305961,
+    "tp2": 933.9054466801205,
+    "tp3": 945.0159214233354,
     "be_alerted": false,
     "tp2_alerted": false
   }

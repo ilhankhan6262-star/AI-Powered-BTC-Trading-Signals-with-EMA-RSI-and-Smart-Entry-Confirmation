@@ -11,10 +11,10 @@ import numpy as np
 
 
 # ============================================================
-# MASTER AMD + VOLUME PROFILE (POC RETEST) BOT v7.0
+# MASTER AMD + BALANCE PRICE RANGE (POC RETEST) BOT v7.1
 # Single-Engine Precision Setup:
-# 1. Accumulation Box Detection (15M)
-# 2. Fixed-Range Volume Profile & POC (Point of Control)
+# 1. Balance Price Range (Accumulation Box on 15M)
+# 2. Balance Price Range Volume Profile -> POC (Point of Control)
 # 3. Manipulation Sweep (Below Range for LONG / Above Range for SHORT)
 # 4. Reclaim + Displacement + POC Retest Entry Confirmation (5M)
 # Bitget USDT-M Futures | ALERT ONLY
@@ -56,28 +56,28 @@ RETRIES = 4
 
 
 # ============================================================
-# AMD + VOLUME PROFILE ENGINE PARAMETERS
+# BALANCE PRICE RANGE + POC ENGINE PARAMETERS
 # ============================================================
 
-# Accumulation Box parameters (on 15M candles)
-ACCUM_MIN_BARS = int(os.getenv("ACCUM_MIN_BARS", "14"))
-ACCUM_MAX_BARS = int(os.getenv("ACCUM_MAX_BARS", "32"))
-ACCUM_MAX_HEIGHT_ATR = float(os.getenv("ACCUM_MAX_HEIGHT_ATR", "5.2"))
-VP_BINS = int(os.getenv("VP_BINS", "24"))
+# Balance Price Range (Accumulation Box) parameters on 15M
+BALANCE_MIN_BARS = int(os.getenv("BALANCE_MIN_BARS", "14"))
+BALANCE_MAX_BARS = int(os.getenv("BALANCE_MAX_BARS", "32"))
+BALANCE_MAX_HEIGHT_ATR = float(os.getenv("BALANCE_MAX_HEIGHT_ATR", "5.2"))
+BPR_VP_BINS = int(os.getenv("BPR_VP_BINS", "36"))
 
 # Manipulation Sweep & Reclaim parameters
 MIN_SWEEP_ATR = float(os.getenv("MIN_SWEEP_ATR", "0.15"))
 MAX_SWEEP_ATR = float(os.getenv("MAX_SWEEP_ATR", "2.60"))
 MAX_SWEEP_AGE_BARS = int(os.getenv("MAX_SWEEP_AGE_BARS", "10"))
 
-# POC Retest Entry Confirmation parameters (on 5M candles)
+# POC Retest Entry Confirmation parameters on 5M
 POC_TOUCH_TOLERANCE_ATR = float(os.getenv("POC_TOUCH_TOLERANCE_ATR", "0.45"))
 MIN_ENTRY_BODY_RATIO = float(os.getenv("MIN_ENTRY_BODY_RATIO", "0.32"))
 MIN_ENTRY_VOLUME_RATIO = float(os.getenv("MIN_ENTRY_VOLUME_RATIO", "0.85"))
 MAX_OPPOSITE_WICK_RATIO = float(os.getenv("MAX_OPPOSITE_WICK_RATIO", "0.48"))
 MAX_CROWDED_FUNDING_RATE = float(os.getenv("MAX_CROWDED_FUNDING_RATE", "0.0008"))
 
-# Risk & Reward (Matches the chart: tight SL below POC retest, clean R:R targets)
+# Risk & Reward
 MIN_SL_PCT = float(os.getenv("MIN_SL_PCT", "0.0022"))
 GOLD_MIN_SL_PCT = float(os.getenv("GOLD_MIN_SL_PCT", "0.0012"))
 RR_TP1 = float(os.getenv("RR_TP1", "1.5"))
@@ -134,10 +134,10 @@ logging.basicConfig(
     format="%(asctime)s | %(levelname)s | %(message)s"
 )
 
-log = logging.getLogger("amd-vp-bot")
+log = logging.getLogger("bpr-poc-bot")
 
 SESSION = requests.Session()
-SESSION.headers.update({"User-Agent": "AMD-VolumeProfile-Bot/7.0"})
+SESSION.headers.update({"User-Agent": "BalancePriceRange-POC-Bot/7.1"})
 
 API_LOCK = threading.Lock()
 LAST_API_CALL = 0.0
@@ -285,7 +285,7 @@ def select_symbols(contracts=None, tickers=None):
 
 
 # ============================================================
-# INDICATORS & VOLUME PROFILE CALCULATOR
+# INDICATORS & BALANCE PRICE RANGE (POC) CALCULATOR
 # ============================================================
 
 def add_indicators(df):
@@ -339,32 +339,32 @@ def fetch_candles(symbol, granularity, limit=CANDLE_LIMIT):
     return add_indicators(df.reset_index(drop=True))
 
 
-def compute_volume_profile_poc(box_df, bins=VP_BINS):
+def compute_balance_price_range_poc(bpr_df, bins=BPR_VP_BINS):
     """
-    Computes Fixed-Range Volume Profile over the Accumulation Box
-    and returns (POC price, VAH, VAL).
+    Calculates Balance Price Range (BPR) high/low and extracts the
+    Point of Control (POC — highest volume price level inside the BPR box),
+    matching the volume profile histogram & POC line shown in the chart.
     """
-    low_min = float(box_df.low.min())
-    high_max = float(box_df.high.max())
-    if high_max <= low_min:
-        mid = (high_max + low_min) / 2.0
-        return mid, high_max, low_min
+    bpr_low = float(bpr_df.low.min())
+    bpr_high = float(bpr_df.high.max())
+    if bpr_high <= bpr_low:
+        mid = (bpr_high + bpr_low) / 2.0
+        return mid, bpr_high, bpr_low
 
-    edges = np.linspace(low_min, high_max, bins + 1)
+    edges = np.linspace(bpr_low, bpr_high, bins + 1)
     vol_hist = np.zeros(bins, dtype=float)
 
-    for row in box_df.itertuples():
+    for row in bpr_df.itertuples():
         c_low = float(row.low)
         c_high = float(row.high)
         c_vol = max(float(row.volume), 0.0)
         if c_vol <= 0:
             continue
         if c_high <= c_low:
-            idx = min(bins - 1, max(0, int((c_low - low_min) / (high_max - low_min) * bins)))
+            idx = min(bins - 1, max(0, int((c_low - bpr_low) / (bpr_high - bpr_low) * bins)))
             vol_hist[idx] += c_vol
             continue
 
-        # Distribute candle volume across overlapped price bins
         overlap_low = np.maximum(edges[:-1], c_low)
         overlap_high = np.minimum(edges[1:], c_high)
         overlap = np.maximum(0.0, overlap_high - overlap_low)
@@ -375,10 +375,9 @@ def compute_volume_profile_poc(box_df, bins=VP_BINS):
     poc_idx = int(np.argmax(vol_hist))
     poc_price = float((edges[poc_idx] + edges[poc_idx + 1]) / 2.0)
 
-    # Calculate 70% Value Area (VAL - VAH) around POC
     total_vol = float(vol_hist.sum())
     if total_vol <= 0:
-        return poc_price, high_max, low_min
+        return poc_price, bpr_high, bpr_low
 
     target_vol = total_vol * 0.70
     acc_vol = float(vol_hist[poc_idx])
@@ -427,17 +426,16 @@ def is_crowded_funding(side, funding_rate):
 
 
 # ============================================================
-# SINGLE ENGINE: AMD + VOLUME PROFILE POC RETEST
+# SINGLE ENGINE: BALANCE PRICE RANGE + POC RETEST
 # ============================================================
 
-def find_best_amd_setup(d15, d5):
+def find_best_bpr_poc_setup(d15, d5):
     """
-    Searches recent 15M & 5M price action for:
-      1) Accumulation range box (tight sideways consolidation)
-      2) Fixed-Range Volume Profile POC inside the Accumulation box
-      3) Manipulation sweep outside the box (below box low for LONG, above box high for SHORT)
-      4) Reclaim back into/through range + displacement
-      5) Current 5M candle retesting POC with clean rejection/confirmation
+    Searches recent 15M & 5M price action using Balance Price Range (BPR) + POC:
+      1) Balance Price Range box (15M sideways consolidation)
+      2) High-volume POC line inside the Balance Price Range
+      3) Manipulation sweep outside the Balance Price Range
+      4) Reclaim back into Balance Price Range + POC retest entry on 5M
     """
     c5 = d5.iloc[-1]
     prev5 = d5.iloc[-2]
@@ -445,58 +443,48 @@ def find_best_amd_setup(d15, d5):
     atr5 = max(float(c5.atr), entry * 0.0005)
     atr15 = max(float(d15.iloc[-1].atr), entry * 0.001)
 
-    best_candidate = None
-
-    # Scan candidate post-accumulation windows on 15M (where manipulation + reclaim happened)
     for post_bars in range(2, MAX_SWEEP_AGE_BARS + 1):
         post_df = d15.iloc[-post_bars:]
-        for box_len in range(ACCUM_MIN_BARS, ACCUM_MAX_BARS + 1):
+        for box_len in range(BALANCE_MIN_BARS, BALANCE_MAX_BARS + 1):
             start_idx = len(d15) - post_bars - box_len
             end_idx = len(d15) - post_bars
             if start_idx < 10:
                 continue
 
-            box_df = d15.iloc[start_idx:end_idx]
-            box_high = float(box_df.high.max())
-            box_low = float(box_df.low.min())
-            box_height = box_high - box_low
-            if box_height <= 0:
+            bpr_df = d15.iloc[start_idx:end_idx]
+            bpr_high = float(bpr_df.high.max())
+            bpr_low = float(bpr_df.low.min())
+            bpr_height = bpr_high - bpr_low
+            if bpr_height <= 0:
                 continue
 
-            # Step 1: Verify Accumulation box is tight consolidation
-            if (box_height / atr15) > ACCUM_MAX_HEIGHT_ATR:
+            if (bpr_height / atr15) > BALANCE_MAX_HEIGHT_ATR:
                 continue
 
-            # Ensure candles inside box mostly stayed inside the range (true accumulation)
-            inside_closes = ((box_df.close <= box_high) & (box_df.close >= box_low)).mean()
+            inside_closes = ((bpr_df.close <= bpr_high) & (bpr_df.close >= bpr_low)).mean()
             if inside_closes < 0.85:
                 continue
 
-            # Step 2: Fixed-Range Volume Profile POC
-            poc, vah, val = compute_volume_profile_poc(box_df, bins=VP_BINS)
+            poc, vah, val = compute_balance_price_range_poc(bpr_df, bins=BPR_VP_BINS)
 
             post_low = float(post_df.low.min())
             post_high = float(post_df.high.max())
 
-            # ----------------------------------------------------
-            # CASE A: BULLISH AMD (Accumulation -> Below-Range Sweep -> Reclaim -> POC Retest LONG)
-            # ----------------------------------------------------
-            sweep_below = box_low - post_low
+            # BULLISH: Balance Price Range -> Sweep Below Range -> Reclaim -> POC Retest LONG
+            sweep_below = bpr_low - post_low
             if (
                 sweep_below >= MIN_SWEEP_ATR * atr15
                 and sweep_below <= MAX_SWEEP_ATR * atr15
-                and post_high <= box_high + 1.2 * atr15
+                and post_high <= bpr_high + 1.2 * atr15
             ):
-                # Reclaim & Displacement check: price must have pushed above POC after the sweep
                 min_pos = int(np.argmin(post_df.low.to_numpy()))
                 after_sweep_df = post_df.iloc[min_pos:]
                 pushed_above_poc = float(after_sweep_df.high.max()) > poc + 0.25 * atr5
-                reclaimed_box = float(d15.iloc[-1].close) > box_low
+                reclaimed_range = float(d15.iloc[-1].close) > bpr_low
 
-                # Step 5: Current 5M candle retesting POC & confirming bounce
                 touched_poc = (
                     float(c5.low) <= poc + POC_TOUCH_TOLERANCE_ATR * atr5
-                    and float(c5.low) >= box_low - 0.35 * atr5
+                    and float(c5.low) >= bpr_low - 0.35 * atr5
                 )
                 bullish_confirm = (
                     float(c5.close) > float(c5.open)
@@ -504,40 +492,36 @@ def find_best_amd_setup(d15, d5):
                     and float(c5.close) >= float(prev5.close) * 0.9995
                 )
 
-                if pushed_above_poc and reclaimed_box and touched_poc and bullish_confirm:
-                    # SL placed cleanly below the POC retest / swing low
+                if pushed_above_poc and reclaimed_range and touched_poc and bullish_confirm:
                     retest_low = min(float(c5.low), float(prev5.low))
                     raw_sl = min(retest_low - 0.35 * atr5, poc - 1.15 * atr5)
                     sl = max(raw_sl, post_low - 0.25 * atr5)
                     return {
                         "side": "LONG",
-                        "box_high": box_high,
-                        "box_low": box_low,
+                        "bpr_high": bpr_high,
+                        "bpr_low": bpr_low,
                         "poc": poc,
                         "vah": vah,
                         "val": val,
                         "sweep_extreme": post_low,
                         "sl": sl,
-                        "box_bars": box_len,
                     }
 
-            # ----------------------------------------------------
-            # CASE B: BEARISH AMD (Accumulation -> Above-Range Sweep -> Reclaim -> POC Retest SHORT)
-            # ----------------------------------------------------
-            sweep_above = post_high - box_high
+            # BEARISH: Balance Price Range -> Sweep Above Range -> Reclaim -> POC Retest SHORT
+            sweep_above = post_high - bpr_high
             if (
                 sweep_above >= MIN_SWEEP_ATR * atr15
                 and sweep_above <= MAX_SWEEP_ATR * atr15
-                and post_low >= box_low - 1.2 * atr15
+                and post_low >= bpr_low - 1.2 * atr15
             ):
                 max_pos = int(np.argmax(post_df.high.to_numpy()))
                 after_sweep_df = post_df.iloc[max_pos:]
                 pushed_below_poc = float(after_sweep_df.low.min()) < poc - 0.25 * atr5
-                reclaimed_box = float(d15.iloc[-1].close) < box_high
+                reclaimed_range = float(d15.iloc[-1].close) < bpr_high
 
                 touched_poc = (
                     float(c5.high) >= poc - POC_TOUCH_TOLERANCE_ATR * atr5
-                    and float(c5.high) <= box_high + 0.35 * atr5
+                    and float(c5.high) <= bpr_high + 0.35 * atr5
                 )
                 bearish_confirm = (
                     float(c5.close) < float(c5.open)
@@ -545,56 +529,55 @@ def find_best_amd_setup(d15, d5):
                     and float(c5.close) <= float(prev5.close) * 1.0005
                 )
 
-                if pushed_below_poc and reclaimed_box and touched_poc and bearish_confirm:
+                if pushed_below_poc and reclaimed_range and touched_poc and bearish_confirm:
                     retest_high = max(float(c5.high), float(prev5.high))
                     raw_sl = max(retest_high + 0.35 * atr5, poc + 1.15 * atr5)
                     sl = min(raw_sl, post_high + 0.25 * atr5)
                     return {
                         "side": "SHORT",
-                        "box_high": box_high,
-                        "box_low": box_low,
+                        "bpr_high": bpr_high,
+                        "bpr_low": bpr_low,
                         "poc": poc,
                         "vah": vah,
                         "val": val,
                         "sweep_extreme": post_high,
                         "sl": sl,
-                        "box_bars": box_len,
                     }
 
-    return best_candidate
+    return None
 
 
-def build_amd_levels(entry, raw_sl, atr5, box_high, box_low, side, symbol=""):
+def build_bpr_levels(entry, raw_sl, atr5, bpr_high, bpr_low, side, symbol=""):
     min_pct = GOLD_MIN_SL_PCT if symbol == GOLD else MIN_SL_PCT
     atr_floor = atr5 * 0.85
 
     if side == "LONG":
         risk = max(entry - raw_sl, max(atr_floor, entry * min_pct))
         sl = entry - risk
-        tp1 = max(entry + RR_TP1 * risk, box_high)
+        tp1 = max(entry + RR_TP1 * risk, bpr_high)
         tp2 = entry + RR_TP2 * risk
         tp3 = entry + RR_TP3 * risk
         return {"entry": entry, "sl": sl, "tp1": tp1, "tp2": tp2, "tp3": tp3}
 
     risk = max(raw_sl - entry, max(atr_floor, entry * min_pct))
     sl = entry + risk
-    tp1 = min(entry - RR_TP1 * risk, box_low)
+    tp1 = min(entry - RR_TP1 * risk, bpr_low)
     tp2 = entry - RR_TP2 * risk
     tp3 = entry - RR_TP3 * risk
     return {"entry": entry, "sl": sl, "tp1": tp1, "tp2": tp2, "tp3": tp3}
 
 
-def analyze_symbol_amd_vp(symbol, d15, d5, funding_rate):
+def analyze_symbol_bpr_poc(symbol, d15, d5, funding_rate):
     reasons = {
-        "no_amd_poc_setup": 0,
+        "no_bpr_poc_setup": 0,
         "crowded_funding_skip": 0,
         "wick_trap_skip": 0,
         "weak_entry_candle": 0,
     }
 
-    setup = find_best_amd_setup(d15, d5)
+    setup = find_best_bpr_poc_setup(d15, d5)
     if not setup:
-        reasons["no_amd_poc_setup"] += 1
+        reasons["no_bpr_poc_setup"] += 1
         return [], reasons
 
     c5 = d5.iloc[-1]
@@ -614,19 +597,19 @@ def analyze_symbol_amd_vp(symbol, d15, d5, funding_rate):
 
     entry = float(c5.close)
     atr5 = max(float(c5.atr), entry * 0.0005)
-    levels = build_amd_levels(
+    levels = build_bpr_levels(
         entry=entry,
         raw_sl=setup["sl"],
         atr5=atr5,
-        box_high=setup["box_high"],
-        box_low=setup["box_low"],
+        bpr_high=setup["bpr_high"],
+        bpr_low=setup["bpr_low"],
         side=side,
         symbol=symbol,
     )
 
-    sweep_dir = "Below Range" if side == "LONG" else "Above Range"
+    sweep_dir = "Below Balance Range" if side == "LONG" else "Above Balance Range"
     signal = {
-        "engine": "AMD_VP",
+        "engine": "BPR_POC",
         "symbol": symbol,
         "side": side,
         "score": 10,
@@ -635,13 +618,13 @@ def analyze_symbol_amd_vp(symbol, d15, d5, funding_rate):
         "rsi5": float(c5.rsi),
         "volume_ratio5": float(c5.volume_ratio),
         "poc": setup["poc"],
-        "box_low": setup["box_low"],
-        "box_high": setup["box_high"],
+        "bpr_low": setup["bpr_low"],
+        "bpr_high": setup["bpr_high"],
         "sweep_extreme": setup["sweep_extreme"],
         "confirmation": (
-            f"Accumulation ({fmt(setup['box_low'])}-{fmt(setup['box_high'])}) -> "
-            f"Manipulation ({sweep_dir}: {fmt(setup['sweep_extreme'])}) -> "
-            f"VP POC Retest ({fmt(setup['poc'])})"
+            f"Balance Range ({fmt(setup['bpr_low'])}-{fmt(setup['bpr_high'])}) -> "
+            f"Sweep ({sweep_dir}: {fmt(setup['sweep_extreme'])}) -> "
+            f"POC Retest ({fmt(setup['poc'])})"
         ),
         "funding_rate": funding_rate,
     }
@@ -683,7 +666,7 @@ def record_trade_outcome(history, trade, outcome, exit_price):
     history.append({
         "ts": int(time.time()),
         "symbol": trade.get("symbol"),
-        "engine": trade.get("engine", "AMD_VP"),
+        "engine": trade.get("engine", "BPR_POC"),
         "side": trade.get("side"),
         "entry": float(trade.get("entry", 0) or 0),
         "exit": float(exit_price),
@@ -698,7 +681,7 @@ def summarize_history_by_engine(history):
         return "No closed trade stats yet"
     stats = {}
     for item in history:
-        eng = str(item.get("engine", "AMD_VP"))
+        eng = str(item.get("engine", "BPR_POC"))
         out = str(item.get("outcome", ""))
         row = stats.setdefault(eng, {"TP1": 0, "TP2": 0, "TP3": 0, "SL": 0})
         if out in row:
@@ -752,11 +735,11 @@ def check_active_trades_for_break_even(symbol, candle_high, candle_low, close_pr
             history_changed = True
             alerts.append(
                 f"🛑 STOP LOSS HIT ALERT!\n\n"
-                f"Coin: {symbol} ({side} | AMD + Volume Profile)\n"
+                f"Coin: {symbol} ({side} | Balance Price Range + POC)\n"
                 f"Entry Price was: {fmt(entry)}\n"
                 f"Stop Loss Level: {fmt(sl)}\n"
                 f"Current Price: {fmt(close_price)}\n\n"
-                f"👉 Trade closed cleanly. Wait for next Accumulation -> Manipulation -> POC Retest setup."
+                f"👉 Trade closed cleanly. Wait for next Balance Price Range -> Sweep -> POC Retest setup."
             )
             continue
 
@@ -767,7 +750,7 @@ def check_active_trades_for_break_even(symbol, candle_high, candle_low, close_pr
             history_changed = True
             alerts.append(
                 f"🏆 TAKE-PROFIT 3 (FINAL TARGET) HIT!\n\n"
-                f"Coin: {symbol} ({side} | AMD + Volume Profile)\n"
+                f"Coin: {symbol} ({side} | Balance Price Range + POC)\n"
                 f"Entry Price was: {fmt(entry)}\n"
                 f"TP3 Target: {fmt(tp3)}\n"
                 f"Current Price: {fmt(close_price)}\n\n"
@@ -792,7 +775,7 @@ def check_active_trades_for_break_even(symbol, candle_high, candle_low, close_pr
             history_changed = True
             alerts.append(
                 f"🎯 TAKE-PROFIT 2 ALERT!\n\n"
-                f"Coin: {symbol} ({side} | AMD + Volume Profile)\n"
+                f"Coin: {symbol} ({side} | Balance Price Range + POC)\n"
                 f"Entry Price was: {fmt(entry)}\n"
                 f"TP2 Target: {fmt(tp2)} (Current: {fmt(close_price)})\n\n"
                 f"👉 Action: Book more profit and trail Stop Loss to TP1 ({fmt(tp1)})! Riding final portion to TP3."
@@ -805,7 +788,7 @@ def check_active_trades_for_break_even(symbol, candle_high, candle_low, close_pr
             history_changed = True
             alerts.append(
                 f"🔔 BREAK-EVEN / TAKE-PROFIT 1 ALERT!\n\n"
-                f"Coin: {symbol} ({side} | AMD + Volume Profile)\n"
+                f"Coin: {symbol} ({side} | Balance Price Range + POC)\n"
                 f"Entry Price was: {fmt(entry)}\n"
                 f"TP1 Target: {fmt(tp1)} (Current: {fmt(close_price)})\n\n"
                 f"👉 Action: Move Stop Loss to Entry Price ({fmt(entry)}) (Zero Risk) and secure partial profits! Riding to TP2 & TP3."
@@ -817,11 +800,11 @@ def check_active_trades_for_break_even(symbol, candle_high, candle_low, close_pr
 def build_signal_message(signal):
     side_icon = "🟢 LONG" if signal["side"] == "LONG" else "🔴 SHORT"
     return (
-        f"🎯 AMD + VOLUME PROFILE POC SIGNAL\n\n"
+        f"🎯 BALANCE PRICE RANGE + POC SIGNAL\n\n"
         f"Coin: {signal['symbol']} ({side_icon})\n"
-        f"Accumulation Range: {fmt(signal['box_low'])} - {fmt(signal['box_high'])}\n"
+        f"Balance Price Range: {fmt(signal['bpr_low'])} - {fmt(signal['bpr_high'])}\n"
         f"Manipulation Sweep: {fmt(signal['sweep_extreme'])}\n"
-        f"Volume Profile POC: {fmt(signal['poc'])}\n\n"
+        f"POC (Point of Control): {fmt(signal['poc'])}\n\n"
         f"Entry (POC Retest): {fmt(signal['entry'])}\n"
         f"Stop Loss: {fmt(signal['sl'])}\n"
         f"TP1 (Range Edge / 1.5R): {fmt(signal['tp1'])}\n"
@@ -830,7 +813,7 @@ def build_signal_message(signal):
         f"Volume Expansion: x{signal['volume_ratio5']:.2f} | RSI (5M): {signal['rsi5']:.1f}\n"
         f"Funding Rate: {signal['funding_rate']*100:.4f}%\n"
         f"Setup: {signal['confirmation']}\n\n"
-        f"Risk Note: Accumulation -> Manipulation -> POC Retest setup. Manage position size & SL strictly."
+        f"Risk Note: Balance Range -> Sweep -> POC Retest setup. Manage position size & SL strictly."
     )
 
 
@@ -857,7 +840,7 @@ def process_symbol(symbol, funding_map):
         d5 = fetch_candles(symbol, "5m")
 
         fr = funding_map.get(symbol, 0.0)
-        signals, reasons = analyze_symbol_amd_vp(symbol, d15, d5, fr)
+        signals, reasons = analyze_symbol_bpr_poc(symbol, d15, d5, fr)
         c5 = d5.iloc[-1]
         price_info = {
             "high": float(c5.high),
@@ -872,10 +855,10 @@ def process_symbol(symbol, funding_map):
 
 def register_active_trade(active_trades, signal):
     sym = signal["symbol"]
-    trade_key = f"AMD_VP:{sym}:{signal['side']}:{signal['candle_ts']}"
+    trade_key = f"BPR_POC:{sym}:{signal['side']}:{signal['candle_ts']}"
     active_trades[trade_key] = {
         "symbol": sym,
-        "engine": "AMD_VP",
+        "engine": "BPR_POC",
         "side": signal["side"],
         "entry": signal["entry"],
         "sl": signal["sl"],
@@ -889,13 +872,13 @@ def register_active_trade(active_trades, signal):
 
 
 def is_in_direction_cooldown(cooldowns, symbol, side, now_ts):
-    dir_key = f"AMD_VP:{symbol}:{side}"
+    dir_key = f"BPR_POC:{symbol}:{side}"
     last_ts = int(cooldowns.get(dir_key, 0) or 0)
     return (now_ts - last_ts) < DIRECTION_COOLDOWN_SEC
 
 
 def main():
-    log.info("Running Single-Engine AMD + Volume Profile POC Bot v7.0")
+    log.info("Running Single-Engine Balance Price Range + POC Bot v7.1")
     if not TOKEN or not CHAT_ID:
         log.warning("Telegram credentials not set (TOKEN=%s, CHAT_ID=%s)", bool(TOKEN), bool(CHAT_ID))
 
@@ -951,30 +934,31 @@ def main():
     for signal in all_signals:
         sym = signal["symbol"]
         side = signal["side"]
-        key = f"AMD_VP:{sym}:{side}"
+        key = f"BPR_POC:{sym}:{side}"
         ts = str(signal["candle_ts"])
 
         if bot_state.get(key) == ts:
-            log.info("Skipping duplicate AMD_VP signal for %s %s on candle %s", sym, side, ts)
+            log.info("Skipping duplicate BPR_POC signal for %s %s on candle %s", sym, side, ts)
             continue
 
         if is_in_direction_cooldown(dir_cooldowns, sym, side, now_ts):
-            log.info("Skipping AMD_VP %s %s due to active cooldown (%ds)", sym, side, DIRECTION_COOLDOWN_SEC)
+            log.info("Skipping BPR_POC %s %s due to active cooldown (%ds)", sym, side, DIRECTION_COOLDOWN_SEC)
             continue
 
         if send_telegram(build_signal_message(signal)):
             sent_count += 1
             bot_state[key] = ts
             save_state(bot_state, STATE_FILE)
-            dir_cooldowns[f"AMD_VP:{sym}:{side}"] = now_ts
+            dir_cooldowns[f"BPR_POC:{sym}:{side}"] = now_ts
             cooldown_changed = True
             register_active_trade(active_trades, signal)
             active_trades["_direction_cooldowns"] = dir_cooldowns
             save_state(active_trades, ACTIVE_TRADES_FILE)
             log.info(
-                "AMD_VP Signal dispatched -> %s %s | POC=%s Entry=%s SL=%s TP1=%s TP2=%s TP3=%s",
+                "BPR_POC Signal dispatched -> %s %s | BPR=%s-%s POC=%s Entry=%s SL=%s TP1=%s TP2=%s TP3=%s",
                 sym, side,
-                fmt(signal["poc"]), fmt(signal["entry"]), fmt(signal["sl"]),
+                fmt(signal["bpr_low"]), fmt(signal["bpr_high"]), fmt(signal["poc"]),
+                fmt(signal["entry"]), fmt(signal["sl"]),
                 fmt(signal["tp1"]), fmt(signal["tp2"]), fmt(signal["tp3"]),
             )
         elif cooldown_changed:
@@ -983,7 +967,7 @@ def main():
 
     active_skips = {k: v for k, v in total_reasons.items() if v > 0}
     log.info(
-        "AMD + Volume Profile scan completed. Matches=%d, Telegram sent=%d | Skips=%s",
+        "Balance Price Range + POC scan completed. Matches=%d, Telegram sent=%d | Skips=%s",
         len(all_signals),
         sent_count,
         active_skips,

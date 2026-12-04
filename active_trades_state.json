@@ -142,30 +142,6 @@
     "be_alerted": false,
     "tp2_alerted": false
   },
-  "TREND:BTCUSDT:SHORT:1796395500000": {
-    "symbol": "BTCUSDT",
-    "engine": "TREND",
-    "side": "SHORT",
-    "entry": 51096.5,
-    "sl": 50268.616343836045,
-    "tp1": 50268.616343836045,
-    "tp2": 49716.69390639341,
-    "tp3": 49026.79085959012,
-    "be_alerted": true,
-    "tp2_alerted": true
-  },
-  "TREND:SOLUSDT:SHORT:1796395500000": {
-    "symbol": "SOLUSDT",
-    "engine": "TREND",
-    "side": "SHORT",
-    "entry": 64.669,
-    "sl": 63.57663491918786,
-    "tp1": 63.57663491918786,
-    "tp2": 62.84839153197977,
-    "tp3": 61.93808729796966,
-    "be_alerted": true,
-    "tp2_alerted": true
-  },
   "BPR_POC:ZECUSDT:LONG:1796408400000": {
     "symbol": "ZECUSDT",
     "engine": "BPR_POC",

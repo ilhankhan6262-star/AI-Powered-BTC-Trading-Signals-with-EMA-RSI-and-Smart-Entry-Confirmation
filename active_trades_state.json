@@ -92,14 +92,16 @@
     "XRPUSDT:SHORT": 1796299382,
     "ETHUSDT:LONG": 1796049190,
     "ADAUSDT:LONG": 1796049190,
-    "XAUUSDT:LONG": 1796188821,
+    "XAUUSDT:LONG": 1796371840,
     "DOGEUSDT:SHORT": 1796221694,
     "XRPUSDT:LONG": 1796229938,
     "ETHUSDT:SHORT": 1796359866,
     "ANTUSDT:SHORT": 1796299382,
     "BNBUSDT:SHORT": 1796342374,
     "AVAXUSDT:SHORT": 1796359866,
-    "LINKUSDT:SHORT": 1796359866
+    "LINKUSDT:SHORT": 1796359866,
+    "SWING:BNBUSDT:SHORT": 1796371840,
+    "SWING:DOGEUSDT:SHORT": 1796371840
   },
   "SMC:EVAAUSDT:LONG:1796298300000": {
     "symbol": "EVAAUSDT",
@@ -118,12 +120,12 @@
     "engine": "TREND",
     "side": "SHORT",
     "entry": 1576.6,
-    "sl": 1588.4354209447408,
+    "sl": 1562.3974948663108,
     "tp1": 1562.3974948663108,
     "tp2": 1552.929158110518,
     "tp3": 1541.0937371657772,
-    "be_alerted": false,
-    "tp2_alerted": false
+    "be_alerted": true,
+    "tp2_alerted": true
   },
   "TREND:AVAXUSDT:SHORT:1796359500000": {
     "symbol": "AVAXUSDT",
@@ -134,6 +136,42 @@
     "tp1": 6.095910766340688,
     "tp2": 6.06785127723448,
     "tp3": 6.03277691585172,
+    "be_alerted": false,
+    "tp2_alerted": false
+  },
+  "ZONE:XAUUSDT:LONG:1796371500000": {
+    "symbol": "XAUUSDT",
+    "engine": "ZONE",
+    "side": "LONG",
+    "entry": 3647.09,
+    "sl": 3637.5448161530453,
+    "tp1": 3657.5897022316503,
+    "tp2": 3665.2258493092145,
+    "tp3": 3673.8165147714735,
+    "be_alerted": false,
+    "tp2_alerted": false
+  },
+  "SWING:BNBUSDT:SHORT:1796367600000": {
+    "symbol": "BNBUSDT",
+    "engine": "SWING",
+    "side": "SHORT",
+    "entry": 503.08,
+    "sl": 531.3719424266743,
+    "tp1": 446.49611514665133,
+    "tp2": 395.57061877863754,
+    "tp3": 333.32834543995403,
+    "be_alerted": false,
+    "tp2_alerted": false
+  },
+  "SWING:DOGEUSDT:SHORT:1796367600000": {
+    "symbol": "DOGEUSDT",
+    "engine": "SWING",
+    "side": "SHORT",
+    "entry": 0.05535,
+    "sl": 0.05820675510169991,
+    "tp1": 0.04963648979660019,
+    "tp2": 0.044494330613540356,
+    "tp3": 0.038209469389800556,
     "be_alerted": false,
     "tp2_alerted": false
   }

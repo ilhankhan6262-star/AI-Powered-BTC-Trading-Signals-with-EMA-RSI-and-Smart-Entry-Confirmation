@@ -194,11 +194,11 @@
     "engine": "PULLBACK",
     "side": "SHORT",
     "entry": 0.05554,
-    "sl": 0.05605654484040309,
+    "sl": 0.05554,
     "tp1": 0.05502345515959691,
     "tp2": 0.05466187377131475,
     "tp3": 0.05424863789899228,
-    "be_alerted": false,
+    "be_alerted": true,
     "tp2_alerted": false
   },
   "TREND:ADAUSDT:SHORT:1796395500000": {

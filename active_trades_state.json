@@ -106,28 +106,16 @@
     "SOLUSDT:SHORT": 1796395809,
     "BPR_POC:ZECUSDT:LONG": 1796408981
   },
-  "TREND:AVAXUSDT:SHORT:1796359500000": {
-    "symbol": "AVAXUSDT",
-    "engine": "TREND",
-    "side": "SHORT",
-    "entry": 6.138,
-    "sl": 6.17307436138276,
-    "tp1": 6.095910766340688,
-    "tp2": 6.06785127723448,
-    "tp3": 6.03277691585172,
-    "be_alerted": false,
-    "tp2_alerted": false
-  },
   "SWING:BNBUSDT:SHORT:1796367600000": {
     "symbol": "BNBUSDT",
     "engine": "SWING",
     "side": "SHORT",
     "entry": 503.08,
-    "sl": 531.3719424266743,
+    "sl": 503.08,
     "tp1": 446.49611514665133,
     "tp2": 395.57061877863754,
     "tp3": 333.32834543995403,
-    "be_alerted": false,
+    "be_alerted": true,
     "tp2_alerted": false
   },
   "SWING:DOGEUSDT:SHORT:1796367600000": {
@@ -135,11 +123,11 @@
     "engine": "SWING",
     "side": "SHORT",
     "entry": 0.05535,
-    "sl": 0.05820675510169991,
+    "sl": 0.05535,
     "tp1": 0.04963648979660019,
     "tp2": 0.044494330613540356,
     "tp3": 0.038209469389800556,
-    "be_alerted": false,
+    "be_alerted": true,
     "tp2_alerted": false
   },
   "BPR_POC:ZECUSDT:LONG:1796408400000": {

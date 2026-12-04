@@ -146,70 +146,34 @@
     "engine": "TREND",
     "side": "SHORT",
     "entry": 51096.5,
-    "sl": 51786.403046803294,
+    "sl": 50268.616343836045,
     "tp1": 50268.616343836045,
     "tp2": 49716.69390639341,
     "tp3": 49026.79085959012,
-    "be_alerted": false,
-    "tp2_alerted": false
+    "be_alerted": true,
+    "tp2_alerted": true
   },
   "TREND:ETHUSDT:SHORT:1796395500000": {
     "symbol": "ETHUSDT",
     "engine": "TREND",
     "side": "SHORT",
     "entry": 1558.39,
-    "sl": 1576.8117776446375,
+    "sl": 1558.39,
     "tp1": 1536.2838668264353,
     "tp2": 1521.5464447107254,
     "tp3": 1503.124667066088,
-    "be_alerted": false,
-    "tp2_alerted": false
-  },
-  "TREND:BNBUSDT:SHORT:1796395500000": {
-    "symbol": "BNBUSDT",
-    "engine": "TREND",
-    "side": "SHORT",
-    "entry": 501.25,
-    "sl": 495.3939748730266,
-    "tp1": 495.3939748730266,
-    "tp2": 491.48995812171097,
-    "tp3": 486.60993718256645,
     "be_alerted": true,
-    "tp2_alerted": true
+    "tp2_alerted": false
   },
   "TREND:SOLUSDT:SHORT:1796395500000": {
     "symbol": "SOLUSDT",
     "engine": "TREND",
     "side": "SHORT",
     "entry": 64.669,
-    "sl": 65.57930423401011,
+    "sl": 64.669,
     "tp1": 63.57663491918786,
     "tp2": 62.84839153197977,
     "tp3": 61.93808729796966,
-    "be_alerted": false,
-    "tp2_alerted": false
-  },
-  "PULLBACK:DOGEUSDT:SHORT:1796395500000": {
-    "symbol": "DOGEUSDT",
-    "engine": "PULLBACK",
-    "side": "SHORT",
-    "entry": 0.05554,
-    "sl": 0.05502345515959691,
-    "tp1": 0.05502345515959691,
-    "tp2": 0.05466187377131475,
-    "tp3": 0.05424863789899228,
-    "be_alerted": true,
-    "tp2_alerted": true
-  },
-  "TREND:ADAUSDT:SHORT:1796395500000": {
-    "symbol": "ADAUSDT",
-    "engine": "TREND",
-    "side": "SHORT",
-    "entry": 0.1377,
-    "sl": 0.1377,
-    "tp1": 0.13602968173766938,
-    "tp2": 0.13491613622944898,
-    "tp3": 0.13352420434417347,
     "be_alerted": true,
     "tp2_alerted": false
   }

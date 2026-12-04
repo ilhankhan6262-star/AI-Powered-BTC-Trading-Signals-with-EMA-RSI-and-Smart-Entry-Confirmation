@@ -116,18 +116,6 @@
     "be_alerted": false,
     "tp2_alerted": false
   },
-  "TREND:ETHUSDT:SHORT:1796359500000": {
-    "symbol": "ETHUSDT",
-    "engine": "TREND",
-    "side": "SHORT",
-    "entry": 1576.6,
-    "sl": 1562.3974948663108,
-    "tp1": 1562.3974948663108,
-    "tp2": 1552.929158110518,
-    "tp3": 1541.0937371657772,
-    "be_alerted": true,
-    "tp2_alerted": true
-  },
   "TREND:AVAXUSDT:SHORT:1796359500000": {
     "symbol": "AVAXUSDT",
     "engine": "TREND",
@@ -145,11 +133,11 @@
     "engine": "ZONE",
     "side": "LONG",
     "entry": 3647.09,
-    "sl": 3637.5448161530453,
+    "sl": 3647.09,
     "tp1": 3657.5897022316503,
     "tp2": 3665.2258493092145,
     "tp3": 3673.8165147714735,
-    "be_alerted": false,
+    "be_alerted": true,
     "tp2_alerted": false
   },
   "SWING:BNBUSDT:SHORT:1796367600000": {

@@ -86,18 +86,20 @@
   },
   "_direction_cooldowns": {
     "EVAAUSDT:LONG": 1796299382,
-    "ADAUSDT:SHORT": 1796060159,
+    "ADAUSDT:SHORT": 1796359866,
     "XAUUSDT:SHORT": 1796342374,
-    "BTCUSDT:SHORT": 1796299382,
+    "BTCUSDT:SHORT": 1796359866,
     "XRPUSDT:SHORT": 1796299382,
     "ETHUSDT:LONG": 1796049190,
     "ADAUSDT:LONG": 1796049190,
     "XAUUSDT:LONG": 1796188821,
     "DOGEUSDT:SHORT": 1796221694,
     "XRPUSDT:LONG": 1796229938,
-    "ETHUSDT:SHORT": 1796299382,
+    "ETHUSDT:SHORT": 1796359866,
     "ANTUSDT:SHORT": 1796299382,
-    "BNBUSDT:SHORT": 1796342374
+    "BNBUSDT:SHORT": 1796342374,
+    "AVAXUSDT:SHORT": 1796359866,
+    "LINKUSDT:SHORT": 1796359866
   },
   "SMC:EVAAUSDT:LONG:1796298300000": {
     "symbol": "EVAAUSDT",
@@ -111,16 +113,64 @@
     "be_alerted": false,
     "tp2_alerted": false
   },
-  "ZONE:BNBUSDT:SHORT:1796341800000": {
-    "symbol": "BNBUSDT",
-    "engine": "ZONE",
+  "TREND:BTCUSDT:SHORT:1796359500000": {
+    "symbol": "BTCUSDT",
+    "engine": "TREND",
     "side": "SHORT",
-    "entry": 520.51,
-    "sl": 520.51,
-    "tp1": 517.4330347487333,
-    "tp2": 515.1952418387212,
-    "tp3": 512.6777248149576,
-    "be_alerted": true,
+    "entry": 51785.9,
+    "sl": 52250.43525647081,
+    "tp1": 51228.45769223503,
+    "tp2": 50856.829487058385,
+    "tp3": 50392.29423058758,
+    "be_alerted": false,
+    "tp2_alerted": false
+  },
+  "TREND:ETHUSDT:SHORT:1796359500000": {
+    "symbol": "ETHUSDT",
+    "engine": "TREND",
+    "side": "SHORT",
+    "entry": 1576.6,
+    "sl": 1588.4354209447408,
+    "tp1": 1562.3974948663108,
+    "tp2": 1552.929158110518,
+    "tp3": 1541.0937371657772,
+    "be_alerted": false,
+    "tp2_alerted": false
+  },
+  "TREND:ADAUSDT:SHORT:1796359500000": {
+    "symbol": "ADAUSDT",
+    "engine": "TREND",
+    "side": "SHORT",
+    "entry": 0.1395,
+    "sl": 0.1402374882260842,
+    "tp1": 0.13861501412869898,
+    "tp2": 0.13802502354783164,
+    "tp3": 0.13728753532174745,
+    "be_alerted": false,
+    "tp2_alerted": false
+  },
+  "TREND:AVAXUSDT:SHORT:1796359500000": {
+    "symbol": "AVAXUSDT",
+    "engine": "TREND",
+    "side": "SHORT",
+    "entry": 6.138,
+    "sl": 6.17307436138276,
+    "tp1": 6.095910766340688,
+    "tp2": 6.06785127723448,
+    "tp3": 6.03277691585172,
+    "be_alerted": false,
+    "tp2_alerted": false
+  },
+  "TREND:LINKUSDT:SHORT:1796359500000": {
+    "symbol": "LINKUSDT",
+    "engine": "TREND",
+    "side": "SHORT",
+    "entry": 8.518,
+    "sl": 8.570975363647264,
+    "tp1": 8.454429563623284,
+    "tp2": 8.412049272705474,
+    "tp3": 8.35907390905821,
+    "be_alerted": false,
     "tp2_alerted": false
   }
 }

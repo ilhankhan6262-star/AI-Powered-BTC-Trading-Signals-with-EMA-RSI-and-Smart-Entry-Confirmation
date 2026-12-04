@@ -111,28 +111,16 @@
     "be_alerted": false,
     "tp2_alerted": false
   },
-  "ZONE:XAUUSDT:SHORT:1796341800000": {
-    "symbol": "XAUUSDT",
-    "engine": "ZONE",
-    "side": "SHORT",
-    "entry": 3736.93,
-    "sl": 3741.86441005985,
-    "tp1": 3731.502148934165,
-    "tp2": 3727.5546208862847,
-    "tp3": 3723.1136518324197,
-    "be_alerted": false,
-    "tp2_alerted": false
-  },
   "ZONE:BNBUSDT:SHORT:1796341800000": {
     "symbol": "BNBUSDT",
     "engine": "ZONE",
     "side": "SHORT",
     "entry": 520.51,
-    "sl": 523.3072411375151,
+    "sl": 520.51,
     "tp1": 517.4330347487333,
     "tp2": 515.1952418387212,
     "tp3": 512.6777248149576,
-    "be_alerted": false,
+    "be_alerted": true,
     "tp2_alerted": false
   }
 }

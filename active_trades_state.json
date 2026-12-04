@@ -170,11 +170,11 @@
     "engine": "TREND",
     "side": "SHORT",
     "entry": 501.25,
-    "sl": 506.1300209391445,
+    "sl": 501.25,
     "tp1": 495.3939748730266,
     "tp2": 491.48995812171097,
     "tp3": 486.60993718256645,
-    "be_alerted": false,
+    "be_alerted": true,
     "tp2_alerted": false
   },
   "TREND:SOLUSDT:SHORT:1796395500000": {
@@ -194,12 +194,12 @@
     "engine": "PULLBACK",
     "side": "SHORT",
     "entry": 0.05554,
-    "sl": 0.05554,
+    "sl": 0.05502345515959691,
     "tp1": 0.05502345515959691,
     "tp2": 0.05466187377131475,
     "tp3": 0.05424863789899228,
     "be_alerted": true,
-    "tp2_alerted": false
+    "tp2_alerted": true
   },
   "TREND:ADAUSDT:SHORT:1796395500000": {
     "symbol": "ADAUSDT",

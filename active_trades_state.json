@@ -123,12 +123,12 @@
     "engine": "SWING",
     "side": "SHORT",
     "entry": 0.05535,
-    "sl": 0.05535,
+    "sl": 0.04963648979660019,
     "tp1": 0.04963648979660019,
     "tp2": 0.044494330613540356,
     "tp3": 0.038209469389800556,
     "be_alerted": true,
-    "tp2_alerted": false
+    "tp2_alerted": true
   },
   "BPR_POC:ZECUSDT:LONG:1796408400000": {
     "symbol": "ZECUSDT",

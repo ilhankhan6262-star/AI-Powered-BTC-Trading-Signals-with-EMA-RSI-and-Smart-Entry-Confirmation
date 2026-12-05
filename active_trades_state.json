@@ -150,23 +150,11 @@
     "engine": "BPR_POC",
     "side": "SHORT",
     "entry": 33.96,
-    "sl": 34.412277615107904,
+    "sl": 32.94,
     "tp1": 32.94,
     "tp2": 32.829305962230244,
     "tp3": 32.15088953956839,
-    "be_alerted": false,
-    "tp2_alerted": false
-  },
-  "BPR_POC:XAUUSDT:LONG:1796464800000": {
-    "symbol": "XAUUSDT",
-    "engine": "BPR_POC",
-    "side": "LONG",
-    "entry": 3794.38,
-    "sl": 3789.826744,
-    "tp1": 3801.2098840000003,
-    "tp2": 3805.76314,
-    "tp3": 3812.5930240000002,
-    "be_alerted": false,
-    "tp2_alerted": false
+    "be_alerted": true,
+    "tp2_alerted": true
   }
 }

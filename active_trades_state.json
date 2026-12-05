@@ -168,17 +168,5 @@
     "tp3": 3812.5930240000002,
     "be_alerted": false,
     "tp2_alerted": false
-  },
-  "BPR_POC:LTCUSDT:LONG:1796464800000": {
-    "symbol": "LTCUSDT",
-    "engine": "BPR_POC",
-    "side": "LONG",
-    "entry": 34.15,
-    "sl": 33.84200192573477,
-    "tp1": 34.61199711139784,
-    "tp2": 34.91999518566307,
-    "tp3": 35.38199229706091,
-    "be_alerted": false,
-    "tp2_alerted": false
   }
 }

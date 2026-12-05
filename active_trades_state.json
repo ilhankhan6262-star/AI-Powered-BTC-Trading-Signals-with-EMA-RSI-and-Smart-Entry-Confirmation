@@ -74,16 +74,6 @@
     "tp1": 0.007422751267814255,
     "be_alerted": false
   },
-  "PULLBACK:HYPEUSDT:LONG:1796030100000": {
-    "symbol": "HYPEUSDT",
-    "engine": "PULLBACK",
-    "side": "LONG",
-    "entry": 66.479,
-    "sl": 66.15368375693305,
-    "tp1": 66.90191111598703,
-    "tp3": 67.65013847504102,
-    "be_alerted": false
-  },
   "_direction_cooldowns": {
     "EVAAUSDT:LONG": 1796299382,
     "ADAUSDT:SHORT": 1796395809,
@@ -107,7 +97,12 @@
     "BPR_POC:ZECUSDT:LONG": 1796408981,
     "BPR_POC:LTCUSDT:SHORT": 1796454219,
     "BPR_POC:XAUUSDT:LONG": 1796465174,
-    "BPR_POC:LTCUSDT:LONG": 1796465174
+    "BPR_POC:LTCUSDT:LONG": 1796465174,
+    "BPR_POC:XAUUSDT:SHORT": 1796512908,
+    "BPR_POC:ETHUSDT:SHORT": 1796512908,
+    "BPR_POC:BNBUSDT:SHORT": 1796512908,
+    "BPR_POC:XRPUSDT:SHORT": 1796512908,
+    "BPR_POC:DOGEUSDT:SHORT": 1796512908
   },
   "SWING:BNBUSDT:SHORT:1796367600000": {
     "symbol": "BNBUSDT",
@@ -133,16 +128,64 @@
     "be_alerted": true,
     "tp2_alerted": true
   },
-  "BPR_POC:ZECUSDT:LONG:1796408400000": {
-    "symbol": "ZECUSDT",
+  "BPR_POC:XAUUSDT:SHORT:1796512500000": {
+    "symbol": "XAUUSDT",
     "engine": "BPR_POC",
-    "side": "LONG",
-    "entry": 929.66,
-    "sl": 929.66,
-    "tp1": 967.9272229542288,
-    "tp2": 993.4387049237147,
-    "tp3": 1031.7059278779434,
-    "be_alerted": true,
+    "side": "SHORT",
+    "entry": 3791.34,
+    "sl": 3795.889608,
+    "tp1": 3784.515588,
+    "tp2": 3779.96598,
+    "tp3": 3773.141568,
+    "be_alerted": false,
+    "tp2_alerted": false
+  },
+  "BPR_POC:ETHUSDT:SHORT:1796512500000": {
+    "symbol": "ETHUSDT",
+    "engine": "BPR_POC",
+    "side": "SHORT",
+    "entry": 1322.07,
+    "sl": 1333.7806870981433,
+    "tp1": 1299.33,
+    "tp2": 1292.7932822546416,
+    "tp3": 1275.2272516074265,
+    "be_alerted": false,
+    "tp2_alerted": false
+  },
+  "BPR_POC:BNBUSDT:SHORT:1796512500000": {
+    "symbol": "BNBUSDT",
+    "engine": "BPR_POC",
+    "side": "SHORT",
+    "entry": 422.55,
+    "sl": 426.27050238283016,
+    "tp1": 416.9692464257548,
+    "tp2": 413.2487440429246,
+    "tp3": 407.6679904686794,
+    "be_alerted": false,
+    "tp2_alerted": false
+  },
+  "BPR_POC:XRPUSDT:SHORT:1796512500000": {
+    "symbol": "XRPUSDT",
+    "engine": "BPR_POC",
+    "side": "SHORT",
+    "entry": 0.7296,
+    "sl": 0.7353178985735201,
+    "tp1": 0.7210231521397199,
+    "tp2": 0.7153052535661997,
+    "tp3": 0.7067284057059195,
+    "be_alerted": false,
+    "tp2_alerted": false
+  },
+  "BPR_POC:DOGEUSDT:SHORT:1796512500000": {
+    "symbol": "DOGEUSDT",
+    "engine": "BPR_POC",
+    "side": "SHORT",
+    "entry": 0.04398,
+    "sl": 0.04447238921803226,
+    "tp1": 0.0432414161729516,
+    "tp2": 0.04274902695491935,
+    "tp3": 0.04201044312787095,
+    "be_alerted": false,
     "tp2_alerted": false
   }
 }

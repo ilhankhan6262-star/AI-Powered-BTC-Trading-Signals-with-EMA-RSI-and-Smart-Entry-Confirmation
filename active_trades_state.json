@@ -104,7 +104,8 @@
     "SWING:DOGEUSDT:SHORT": 1796371840,
     "ZECUSDT:LONG": 1796379828,
     "SOLUSDT:SHORT": 1796395809,
-    "BPR_POC:ZECUSDT:LONG": 1796408981
+    "BPR_POC:ZECUSDT:LONG": 1796408981,
+    "BPR_POC:LTCUSDT:SHORT": 1796454219
   },
   "SWING:BNBUSDT:SHORT:1796367600000": {
     "symbol": "BNBUSDT",
@@ -140,6 +141,18 @@
     "tp2": 993.4387049237147,
     "tp3": 1031.7059278779434,
     "be_alerted": true,
+    "tp2_alerted": false
+  },
+  "BPR_POC:LTCUSDT:SHORT:1796453700000": {
+    "symbol": "LTCUSDT",
+    "engine": "BPR_POC",
+    "side": "SHORT",
+    "entry": 33.96,
+    "sl": 34.412277615107904,
+    "tp1": 32.94,
+    "tp2": 32.829305962230244,
+    "tp3": 32.15088953956839,
+    "be_alerted": false,
     "tp2_alerted": false
   }
 }

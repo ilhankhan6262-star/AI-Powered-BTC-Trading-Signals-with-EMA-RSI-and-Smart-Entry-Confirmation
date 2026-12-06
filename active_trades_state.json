@@ -101,7 +101,7 @@
     "BPR_POC:XAUUSDT:SHORT": 1796512908,
     "BPR_POC:ETHUSDT:SHORT": 1796512908,
     "BPR_POC:BNBUSDT:SHORT": 1796512908,
-    "BPR_POC:XRPUSDT:SHORT": 1796512908,
+    "BPR_POC:XRPUSDT:SHORT": 1796558217,
     "BPR_POC:DOGEUSDT:SHORT": 1796512908,
     "BPR_POC:BTCUSDT:LONG": 1796549354,
     "BPR_POC:BNBUSDT:LONG": 1796543451,
@@ -165,6 +165,18 @@
     "tp2": 60.46977944025694,
     "tp3": 61.23764710441111,
     "be_alerted": true,
+    "tp2_alerted": false
+  },
+  "BPR_POC:XRPUSDT:SHORT:1796557800000": {
+    "symbol": "XRPUSDT",
+    "engine": "BPR_POC",
+    "side": "SHORT",
+    "entry": 0.7481,
+    "sl": 0.7520497113325069,
+    "tp1": 0.7387,
+    "tp2": 0.7382257216687328,
+    "tp3": 0.7323011546699725,
+    "be_alerted": false,
     "tp2_alerted": false
   }
 }

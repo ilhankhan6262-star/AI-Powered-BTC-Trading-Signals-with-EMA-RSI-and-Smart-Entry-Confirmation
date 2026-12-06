@@ -139,29 +139,5 @@
     "tp3": 3773.141568,
     "be_alerted": false,
     "tp2_alerted": false
-  },
-  "BPR_POC:ETHUSDT:SHORT:1796512500000": {
-    "symbol": "ETHUSDT",
-    "engine": "BPR_POC",
-    "side": "SHORT",
-    "entry": 1322.07,
-    "sl": 1333.7806870981433,
-    "tp1": 1299.33,
-    "tp2": 1292.7932822546416,
-    "tp3": 1275.2272516074265,
-    "be_alerted": false,
-    "tp2_alerted": false
-  },
-  "BPR_POC:BNBUSDT:SHORT:1796512500000": {
-    "symbol": "BNBUSDT",
-    "engine": "BPR_POC",
-    "side": "SHORT",
-    "entry": 422.55,
-    "sl": 426.27050238283016,
-    "tp1": 416.9692464257548,
-    "tp2": 413.2487440429246,
-    "tp3": 407.6679904686794,
-    "be_alerted": false,
-    "tp2_alerted": false
   }
 }

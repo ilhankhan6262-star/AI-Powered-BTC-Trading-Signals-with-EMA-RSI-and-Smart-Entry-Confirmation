@@ -120,18 +120,6 @@
     "be_alerted": true,
     "tp2_alerted": false
   },
-  "BPR_POC:BTCUSDT:SHORT:1796594100000": {
-    "symbol": "BTCUSDT",
-    "engine": "BPR_POC",
-    "side": "SHORT",
-    "entry": 46506.7,
-    "sl": 45913.0,
-    "tp1": 45913.0,
-    "tp2": 45929.63152057375,
-    "tp3": 45583.39043291799,
-    "be_alerted": true,
-    "tp2_alerted": true
-  },
   "BPR_POC:ETHUSDT:SHORT:1796594100000": {
     "symbol": "ETHUSDT",
     "engine": "BPR_POC",

@@ -99,13 +99,14 @@
     "BPR_POC:XAUUSDT:LONG": 1796465174,
     "BPR_POC:LTCUSDT:LONG": 1796465174,
     "BPR_POC:XAUUSDT:SHORT": 1796512908,
-    "BPR_POC:ETHUSDT:SHORT": 1796512908,
+    "BPR_POC:ETHUSDT:SHORT": 1796594616,
     "BPR_POC:BNBUSDT:SHORT": 1796512908,
     "BPR_POC:XRPUSDT:SHORT": 1796558217,
     "BPR_POC:DOGEUSDT:SHORT": 1796512908,
     "BPR_POC:BTCUSDT:LONG": 1796549354,
     "BPR_POC:BNBUSDT:LONG": 1796543451,
-    "BPR_POC:SOLUSDT:LONG": 1796543451
+    "BPR_POC:SOLUSDT:LONG": 1796543451,
+    "BPR_POC:BTCUSDT:SHORT": 1796594616
   },
   "SWING:BNBUSDT:SHORT:1796367600000": {
     "symbol": "BNBUSDT",
@@ -117,6 +118,30 @@
     "tp2": 395.57061877863754,
     "tp3": 333.32834543995403,
     "be_alerted": true,
+    "tp2_alerted": false
+  },
+  "BPR_POC:BTCUSDT:SHORT:1796594100000": {
+    "symbol": "BTCUSDT",
+    "engine": "BPR_POC",
+    "side": "SHORT",
+    "entry": 46506.7,
+    "sl": 46737.5273917705,
+    "tp1": 45913.0,
+    "tp2": 45929.63152057375,
+    "tp3": 45583.39043291799,
+    "be_alerted": false,
+    "tp2_alerted": false
+  },
+  "BPR_POC:ETHUSDT:SHORT:1796594100000": {
+    "symbol": "ETHUSDT",
+    "engine": "BPR_POC",
+    "side": "SHORT",
+    "entry": 1439.71,
+    "sl": 1446.1437081963122,
+    "tp1": 1430.0594377055318,
+    "tp2": 1423.6257295092196,
+    "tp3": 1413.9751672147513,
+    "be_alerted": false,
     "tp2_alerted": false
   }
 }

@@ -163,29 +163,5 @@
     "tp3": 407.6679904686794,
     "be_alerted": false,
     "tp2_alerted": false
-  },
-  "BPR_POC:XRPUSDT:SHORT:1796512500000": {
-    "symbol": "XRPUSDT",
-    "engine": "BPR_POC",
-    "side": "SHORT",
-    "entry": 0.7296,
-    "sl": 0.7353178985735201,
-    "tp1": 0.7210231521397199,
-    "tp2": 0.7153052535661997,
-    "tp3": 0.7067284057059195,
-    "be_alerted": false,
-    "tp2_alerted": false
-  },
-  "BPR_POC:DOGEUSDT:SHORT:1796512500000": {
-    "symbol": "DOGEUSDT",
-    "engine": "BPR_POC",
-    "side": "SHORT",
-    "entry": 0.04398,
-    "sl": 0.04447238921803226,
-    "tp1": 0.0432414161729516,
-    "tp2": 0.04274902695491935,
-    "tp3": 0.04201044312787095,
-    "be_alerted": false,
-    "tp2_alerted": false
   }
 }

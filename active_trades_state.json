@@ -118,17 +118,5 @@
     "tp3": 333.32834543995403,
     "be_alerted": true,
     "tp2_alerted": false
-  },
-  "SWING:DOGEUSDT:SHORT:1796367600000": {
-    "symbol": "DOGEUSDT",
-    "engine": "SWING",
-    "side": "SHORT",
-    "entry": 0.05535,
-    "sl": 0.04963648979660019,
-    "tp1": 0.04963648979660019,
-    "tp2": 0.044494330613540356,
-    "tp3": 0.038209469389800556,
-    "be_alerted": true,
-    "tp2_alerted": true
   }
 }

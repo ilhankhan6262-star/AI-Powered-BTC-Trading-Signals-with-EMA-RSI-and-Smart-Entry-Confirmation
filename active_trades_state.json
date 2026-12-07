@@ -119,17 +119,5 @@
     "tp3": 333.32834543995403,
     "be_alerted": true,
     "tp2_alerted": false
-  },
-  "BPR_POC:ETHUSDT:SHORT:1796594100000": {
-    "symbol": "ETHUSDT",
-    "engine": "BPR_POC",
-    "side": "SHORT",
-    "entry": 1439.71,
-    "sl": 1439.71,
-    "tp1": 1430.0594377055318,
-    "tp2": 1423.6257295092196,
-    "tp3": 1413.9751672147513,
-    "be_alerted": true,
-    "tp2_alerted": false
   }
 }

@@ -120,17 +120,5 @@
     "tp3": 333.32834543995403,
     "be_alerted": true,
     "tp2_alerted": false
-  },
-  "BPR_POC:POWERUSDT:LONG:1796614200000": {
-    "symbol": "POWERUSDT",
-    "engine": "BPR_POC",
-    "side": "LONG",
-    "entry": 0.17889,
-    "sl": 0.1490833122612261,
-    "tp1": 0.22360003160816083,
-    "tp2": 0.25340671934693476,
-    "tp3": 0.2981167509550956,
-    "be_alerted": false,
-    "tp2_alerted": false
   }
 }

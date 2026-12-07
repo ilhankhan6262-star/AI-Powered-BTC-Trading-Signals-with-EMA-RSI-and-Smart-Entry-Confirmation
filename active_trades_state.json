@@ -106,7 +106,8 @@
     "BPR_POC:BTCUSDT:LONG": 1796549354,
     "BPR_POC:BNBUSDT:LONG": 1796543451,
     "BPR_POC:SOLUSDT:LONG": 1796543451,
-    "BPR_POC:BTCUSDT:SHORT": 1796594616
+    "BPR_POC:BTCUSDT:SHORT": 1796594616,
+    "BPR_POC:POWERUSDT:LONG": 1796614559
   },
   "SWING:BNBUSDT:SHORT:1796367600000": {
     "symbol": "BNBUSDT",
@@ -118,6 +119,18 @@
     "tp2": 395.57061877863754,
     "tp3": 333.32834543995403,
     "be_alerted": true,
+    "tp2_alerted": false
+  },
+  "BPR_POC:POWERUSDT:LONG:1796614200000": {
+    "symbol": "POWERUSDT",
+    "engine": "BPR_POC",
+    "side": "LONG",
+    "entry": 0.17889,
+    "sl": 0.1490833122612261,
+    "tp1": 0.22360003160816083,
+    "tp2": 0.25340671934693476,
+    "tp3": 0.2981167509550956,
+    "be_alerted": false,
     "tp2_alerted": false
   }
 }

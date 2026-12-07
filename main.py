@@ -18,8 +18,8 @@ import numpy as np
 # 1. Balance Price Range (Accumulation Box on 15M)
 # 2. Balance Price Range Volume Profile -> POC (Point of Control)
 # 3. Manipulation Sweep (Below Range for LONG / Above Range for SHORT)
-# 4. Reclaim + Displacement + POC Retest Entry Confirmation (5M)
-# + Separate Observation-Only ASTRO_WATCH Alert (15D Rough Estimate)
+# 4. Reclaim + POC Retest Entry Confirmation on 15M Candle Close
+# + Separate Observation-Only ASTRO_WATCH Alert (7D + 15D Rough Estimate)
 # Bitget USDT-M Futures | ALERT ONLY
 # ============================================================
 
@@ -75,7 +75,7 @@ MIN_SWEEP_ATR = float(os.getenv("MIN_SWEEP_ATR", "0.15"))
 MAX_SWEEP_ATR = float(os.getenv("MAX_SWEEP_ATR", "2.60"))
 MAX_SWEEP_AGE_BARS = int(os.getenv("MAX_SWEEP_AGE_BARS", "10"))
 
-# POC Retest Entry Confirmation parameters on 5M
+# POC Retest Entry Confirmation parameters on 15M Candle Close
 POC_TOUCH_TOLERANCE_ATR = float(os.getenv("POC_TOUCH_TOLERANCE_ATR", "0.45"))
 MIN_ENTRY_BODY_RATIO = float(os.getenv("MIN_ENTRY_BODY_RATIO", "0.32"))
 MIN_ENTRY_VOLUME_RATIO = float(os.getenv("MIN_ENTRY_VOLUME_RATIO", "0.85"))
@@ -431,22 +431,21 @@ def is_crowded_funding(side, funding_rate):
 
 
 # ============================================================
-# SINGLE ENGINE: BALANCE PRICE RANGE + POC RETEST
+# SINGLE ENGINE: BALANCE PRICE RANGE + POC RETEST (15M CLOSE)
 # ============================================================
 
-def find_best_bpr_poc_setup(d15, d5):
+def find_best_bpr_poc_setup(d15):
     """
-    Searches recent 15M & 5M price action using Balance Price Range (BPR) + POC:
+    Searches recent 15M price action using Balance Price Range (BPR) + POC:
       1) Balance Price Range box (15M sideways consolidation)
       2) High-volume POC line inside the Balance Price Range
       3) Manipulation sweep outside the Balance Price Range
-      4) Reclaim back into Balance Price Range + POC retest entry on 5M
+      4) Reclaim + POC retest entry confirmation on closed 15M candle
     """
-    c5 = d5.iloc[-1]
-    prev5 = d5.iloc[-2]
-    entry = float(c5.close)
-    atr5 = max(float(c5.atr), entry * 0.0005)
-    atr15 = max(float(d15.iloc[-1].atr), entry * 0.001)
+    c15 = d15.iloc[-1]
+    prev15 = d15.iloc[-2]
+    entry = float(c15.close)
+    atr15 = max(float(c15.atr), entry * 0.001)
 
     for post_bars in range(2, MAX_SWEEP_AGE_BARS + 1):
         post_df = d15.iloc[-post_bars:]
@@ -475,7 +474,7 @@ def find_best_bpr_poc_setup(d15, d5):
             post_low = float(post_df.low.min())
             post_high = float(post_df.high.max())
 
-            # BULLISH: Balance Price Range -> Sweep Below Range -> Reclaim -> POC Retest LONG
+            # BULLISH: Balance Price Range -> Sweep Below Range -> Reclaim -> POC Retest LONG (15M Close)
             sweep_below = bpr_low - post_low
             if (
                 sweep_below >= MIN_SWEEP_ATR * atr15
@@ -484,23 +483,23 @@ def find_best_bpr_poc_setup(d15, d5):
             ):
                 min_pos = int(np.argmin(post_df.low.to_numpy()))
                 after_sweep_df = post_df.iloc[min_pos:]
-                pushed_above_poc = float(after_sweep_df.high.max()) > poc + 0.25 * atr5
-                reclaimed_range = float(d15.iloc[-1].close) > bpr_low
+                pushed_above_poc = float(after_sweep_df.high.max()) > poc + 0.25 * atr15
+                reclaimed_range = float(c15.close) > bpr_low
 
                 touched_poc = (
-                    float(c5.low) <= poc + POC_TOUCH_TOLERANCE_ATR * atr5
-                    and float(c5.low) >= bpr_low - 0.35 * atr5
+                    float(c15.low) <= poc + POC_TOUCH_TOLERANCE_ATR * atr15
+                    and float(c15.low) >= bpr_low - 0.35 * atr15
                 )
                 bullish_confirm = (
-                    float(c5.close) > float(c5.open)
-                    and float(c5.close) >= poc - 0.10 * atr5
-                    and float(c5.close) >= float(prev5.close) * 0.9995
+                    float(c15.close) > float(c15.open)
+                    and float(c15.close) >= poc - 0.10 * atr15
+                    and float(c15.close) >= float(prev15.close) * 0.9995
                 )
 
                 if pushed_above_poc and reclaimed_range and touched_poc and bullish_confirm:
-                    retest_low = min(float(c5.low), float(prev5.low))
-                    raw_sl = min(retest_low - 0.35 * atr5, poc - 1.15 * atr5)
-                    sl = max(raw_sl, post_low - 0.25 * atr5)
+                    retest_low = min(float(c15.low), float(prev15.low))
+                    raw_sl = min(retest_low - 0.35 * atr15, poc - 1.15 * atr15)
+                    sl = max(raw_sl, post_low - 0.25 * atr15)
                     return {
                         "side": "LONG",
                         "bpr_high": bpr_high,
@@ -512,7 +511,7 @@ def find_best_bpr_poc_setup(d15, d5):
                         "sl": sl,
                     }
 
-            # BEARISH: Balance Price Range -> Sweep Above Range -> Reclaim -> POC Retest SHORT
+            # BEARISH: Balance Price Range -> Sweep Above Range -> Reclaim -> POC Retest SHORT (15M Close)
             sweep_above = post_high - bpr_high
             if (
                 sweep_above >= MIN_SWEEP_ATR * atr15
@@ -521,23 +520,23 @@ def find_best_bpr_poc_setup(d15, d5):
             ):
                 max_pos = int(np.argmax(post_df.high.to_numpy()))
                 after_sweep_df = post_df.iloc[max_pos:]
-                pushed_below_poc = float(after_sweep_df.low.min()) < poc - 0.25 * atr5
-                reclaimed_range = float(d15.iloc[-1].close) < bpr_high
+                pushed_below_poc = float(after_sweep_df.low.min()) < poc - 0.25 * atr15
+                reclaimed_range = float(c15.close) < bpr_high
 
                 touched_poc = (
-                    float(c5.high) >= poc - POC_TOUCH_TOLERANCE_ATR * atr5
-                    and float(c5.high) <= bpr_high + 0.35 * atr5
+                    float(c15.high) >= poc - POC_TOUCH_TOLERANCE_ATR * atr15
+                    and float(c15.high) <= bpr_high + 0.35 * atr15
                 )
                 bearish_confirm = (
-                    float(c5.close) < float(c5.open)
-                    and float(c5.close) <= poc + 0.10 * atr5
-                    and float(c5.close) <= float(prev5.close) * 1.0005
+                    float(c15.close) < float(c15.open)
+                    and float(c15.close) <= poc + 0.10 * atr15
+                    and float(c15.close) <= float(prev15.close) * 1.0005
                 )
 
                 if pushed_below_poc and reclaimed_range and touched_poc and bearish_confirm:
-                    retest_high = max(float(c5.high), float(prev5.high))
-                    raw_sl = max(retest_high + 0.35 * atr5, poc + 1.15 * atr5)
-                    sl = min(raw_sl, post_high + 0.25 * atr5)
+                    retest_high = max(float(c15.high), float(prev15.high))
+                    raw_sl = max(retest_high + 0.35 * atr15, poc + 1.15 * atr15)
+                    sl = min(raw_sl, post_high + 0.25 * atr15)
                     return {
                         "side": "SHORT",
                         "bpr_high": bpr_high,
@@ -552,9 +551,9 @@ def find_best_bpr_poc_setup(d15, d5):
     return None
 
 
-def build_bpr_levels(entry, raw_sl, atr5, bpr_high, bpr_low, side, symbol=""):
+def build_bpr_levels(entry, raw_sl, atr15, bpr_high, bpr_low, side, symbol=""):
     min_pct = GOLD_MIN_SL_PCT if symbol == GOLD else MIN_SL_PCT
-    atr_floor = atr5 * 0.85
+    atr_floor = atr15 * 0.85
 
     if side == "LONG":
         risk = max(entry - raw_sl, max(atr_floor, entry * min_pct))
@@ -572,7 +571,7 @@ def build_bpr_levels(entry, raw_sl, atr5, bpr_high, bpr_low, side, symbol=""):
     return {"entry": entry, "sl": sl, "tp1": tp1, "tp2": tp2, "tp3": tp3}
 
 
-def analyze_symbol_bpr_poc(symbol, d15, d5, funding_rate):
+def analyze_symbol_bpr_poc(symbol, d15, funding_rate):
     reasons = {
         "no_bpr_poc_setup": 0,
         "crowded_funding_skip": 0,
@@ -580,32 +579,32 @@ def analyze_symbol_bpr_poc(symbol, d15, d5, funding_rate):
         "weak_entry_candle": 0,
     }
 
-    setup = find_best_bpr_poc_setup(d15, d5)
+    setup = find_best_bpr_poc_setup(d15)
     if not setup:
         reasons["no_bpr_poc_setup"] += 1
         return [], reasons
 
-    c5 = d5.iloc[-1]
+    c15 = d15.iloc[-1]
     side = setup["side"]
 
     if is_crowded_funding(side, funding_rate):
         reasons["crowded_funding_skip"] += 1
         return [], reasons
 
-    if is_trap_candle(c5, side):
+    if is_trap_candle(c15, side):
         reasons["wick_trap_skip"] += 1
         return [], reasons
 
-    if float(c5.volume_ratio) < MIN_ENTRY_VOLUME_RATIO or float(c5.body_ratio) < MIN_ENTRY_BODY_RATIO:
+    if float(c15.volume_ratio) < MIN_ENTRY_VOLUME_RATIO or float(c15.body_ratio) < MIN_ENTRY_BODY_RATIO:
         reasons["weak_entry_candle"] += 1
         return [], reasons
 
-    entry = float(c5.close)
-    atr5 = max(float(c5.atr), entry * 0.0005)
+    entry = float(c15.close)
+    atr15 = max(float(c15.atr), entry * 0.001)
     levels = build_bpr_levels(
         entry=entry,
         raw_sl=setup["sl"],
-        atr5=atr5,
+        atr15=atr15,
         bpr_high=setup["bpr_high"],
         bpr_low=setup["bpr_low"],
         side=side,
@@ -619,15 +618,15 @@ def analyze_symbol_bpr_poc(symbol, d15, d5, funding_rate):
         "side": side,
         "score": 10,
         **levels,
-        "candle_ts": int(c5.timestamp),
-        "rsi5": float(c5.rsi),
-        "volume_ratio5": float(c5.volume_ratio),
+        "candle_ts": int(c15.timestamp),
+        "rsi15": float(c15.rsi),
+        "volume_ratio15": float(c15.volume_ratio),
         "poc": setup["poc"],
         "bpr_low": setup["bpr_low"],
         "bpr_high": setup["bpr_high"],
         "sweep_extreme": setup["sweep_extreme"],
         "confirmation": (
-            f"Balance Range ({fmt(setup['bpr_low'])}-{fmt(setup['bpr_high'])}) -> "
+            f"15M Close -> Balance Range ({fmt(setup['bpr_low'])}-{fmt(setup['bpr_high'])}) -> "
             f"Sweep ({sweep_dir}: {fmt(setup['sweep_extreme'])}) -> "
             f"POC Retest ({fmt(setup['poc'])})"
         ),
@@ -637,13 +636,13 @@ def analyze_symbol_bpr_poc(symbol, d15, d5, funding_rate):
 
 
 # ============================================================
-# SEPARATE OBSERVATION-ONLY ASTRO WATCH (15D ROUGH ESTIMATE)
+# SEPARATE OBSERVATION-ONLY ASTRO WATCH (7D + 15D ROUGH ESTIMATE)
 # ============================================================
 
-def compute_astro_15d_watch(symbol, close_price, atr_val, now_ts=None):
+def compute_astro_watch_windows(symbol, close_price, atr_val, now_ts=None):
     """
-    Separate informational-only Astro Watch helper.
-    Does NOT generate real trade entries, SL, or TP targets.
+    Separate informational-only Astro Watch helper for 7-day and 15-day
+    rough volatility windows. Does NOT generate real trade entries, SL, or TP.
     """
     ts = int(time.time()) if now_ts is None else int(now_ts)
     dt = datetime.fromtimestamp(ts, tz=timezone.utc)
@@ -661,10 +660,18 @@ def compute_astro_15d_watch(symbol, close_price, atr_val, now_ts=None):
 
     safe_price = max(float(close_price), 1e-8)
     safe_atr = max(float(atr_val), safe_price * 0.005)
-    est_15d_move = safe_atr * math.sqrt(15.0) * 2.2
-    est_level = (safe_price + est_15d_move) if bias == "LONG" else max(1e-8, safe_price - est_15d_move)
 
-    window_id = f"{dt.year}-W{int(days_since_new // 15) + 1}-{bias}"
+    est_7d_move = safe_atr * math.sqrt(7.0) * 2.2
+    est_15d_move = safe_atr * math.sqrt(15.0) * 2.2
+
+    if bias == "LONG":
+        est_7d_level = safe_price + est_7d_move
+        est_15d_level = safe_price + est_15d_move
+    else:
+        est_7d_level = max(1e-8, safe_price - est_7d_move)
+        est_15d_level = max(1e-8, safe_price - est_15d_move)
+
+    window_id = f"{dt.year}-W{int(days_since_new // 7) + 1}-{bias}"
 
     return {
         "window_id": window_id,
@@ -672,7 +679,8 @@ def compute_astro_15d_watch(symbol, close_price, atr_val, now_ts=None):
         "bias": bias,
         "cycle_label": cycle_label,
         "current_price": safe_price,
-        "est_15d_level": est_level,
+        "est_7d_level": est_7d_level,
+        "est_15d_level": est_15d_level,
         "utc_str": dt.strftime("%Y-%m-%d %H:%M UTC"),
     }
 
@@ -683,9 +691,10 @@ def build_astro_watch_message(watch):
         f"Coin: {watch['symbol']} ({watch['bias']} Bias)\n"
         f"Cycle Window: {watch['cycle_label']} ({watch['utc_str']})\n"
         f"Reference Price: {fmt(watch['current_price'])}\n"
+        f"7-Day (1 Hafta) Rough Est. Level: {fmt(watch['est_7d_level'])}\n"
         f"15-Day Rough Est. Level: {fmt(watch['est_15d_level'])}\n\n"
         f"Note: Yeh sirf time/cycle observation aur rough volatility estimate hai; "
-        f"asli trades sirf Balance Price Range + POC setup par hi depend karte hain."
+        f"asli trades sirf Balance Price Range + POC (15M Close) setup par hi depend karte hain."
     )
 
 
@@ -704,7 +713,7 @@ def run_astro_watch_check(symbols, price_map, now_ts):
     if not p_info or float(p_info.get("close", 0.0) or 0.0) <= 0:
         return 0
 
-    watch = compute_astro_15d_watch(
+    watch = compute_astro_watch_windows(
         symbol=ref_sym,
         close_price=float(p_info["close"]),
         atr_val=float(p_info.get("atr15", p_info["close"] * 0.01) or p_info["close"] * 0.01),
@@ -900,20 +909,20 @@ def check_active_trades_for_break_even(symbol, candle_high, candle_low, close_pr
 def build_signal_message(signal):
     side_icon = "🟢 LONG" if signal["side"] == "LONG" else "🔴 SHORT"
     return (
-        f"🎯 BALANCE PRICE RANGE + POC SIGNAL\n\n"
+        f"🎯 BALANCE PRICE RANGE + POC SIGNAL (15M CLOSE)\n\n"
         f"Coin: {signal['symbol']} ({side_icon})\n"
         f"Balance Price Range: {fmt(signal['bpr_low'])} - {fmt(signal['bpr_high'])}\n"
         f"Manipulation Sweep: {fmt(signal['sweep_extreme'])}\n"
         f"POC (Point of Control): {fmt(signal['poc'])}\n\n"
-        f"Entry (POC Retest): {fmt(signal['entry'])}\n"
+        f"Entry (15M Close POC Retest): {fmt(signal['entry'])}\n"
         f"Stop Loss: {fmt(signal['sl'])}\n"
         f"TP1 (Range Edge / 1.5R): {fmt(signal['tp1'])}\n"
         f"TP2 (2.5R): {fmt(signal['tp2'])}\n"
         f"TP3 (4.0R Distribution): {fmt(signal['tp3'])}\n\n"
-        f"Volume Expansion: x{signal['volume_ratio5']:.2f} | RSI (5M): {signal['rsi5']:.1f}\n"
+        f"Volume Expansion (15M): x{signal['volume_ratio15']:.2f} | RSI (15M): {signal['rsi15']:.1f}\n"
         f"Funding Rate: {signal['funding_rate']*100:.4f}%\n"
         f"Setup: {signal['confirmation']}\n\n"
-        f"Risk Note: Balance Range -> Sweep -> POC Retest setup. Manage position size & SL strictly."
+        f"Risk Note: Balance Range -> Sweep -> POC Retest (15M Close). Manage position size & SL strictly."
     )
 
 
@@ -937,16 +946,15 @@ def send_telegram(message):
 def process_symbol(symbol, funding_map):
     try:
         d15 = fetch_candles(symbol, "15m")
-        d5 = fetch_candles(symbol, "5m")
 
         fr = funding_map.get(symbol, 0.0)
-        signals, reasons = analyze_symbol_bpr_poc(symbol, d15, d5, fr)
-        c5 = d5.iloc[-1]
+        signals, reasons = analyze_symbol_bpr_poc(symbol, d15, fr)
+        c15 = d15.iloc[-1]
         price_info = {
-            "high": float(c5.high),
-            "low": float(c5.low),
-            "close": float(c5.close),
-            "atr15": float(d15.iloc[-1].atr),
+            "high": float(c15.high),
+            "low": float(c15.low),
+            "close": float(c15.close),
+            "atr15": float(c15.atr),
         }
         return symbol, signals, reasons, price_info
     except Exception as exc:
@@ -979,7 +987,7 @@ def is_in_direction_cooldown(cooldowns, symbol, side, now_ts):
 
 
 def main():
-    log.info("Running Single-Engine Balance Price Range + POC Bot v7.1")
+    log.info("Running Single-Engine Balance Price Range + POC Bot v7.1 (15M Close Confirmation)")
     if not TOKEN or not CHAT_ID:
         log.warning("Telegram credentials not set (TOKEN=%s, CHAT_ID=%s)", bool(TOKEN), bool(CHAT_ID))
 
@@ -1069,7 +1077,7 @@ def main():
             save_state(active_trades, ACTIVE_TRADES_FILE)
 
     astro_sent = run_astro_watch_check(symbols, latest_price_map, now_ts)
-    log.info("Astro watch check completed. Sent=%d [Observation Only]", astro_sent)
+    log.info("Astro watch check completed (7D + 15D). Sent=%d [Observation Only]", astro_sent)
 
     active_skips = {k: v for k, v in total_reasons.items() if v > 0}
     log.info(

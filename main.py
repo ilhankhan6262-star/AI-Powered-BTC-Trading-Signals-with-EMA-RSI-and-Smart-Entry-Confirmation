@@ -1,8 +1,10 @@
 import os
 import json
 import time
+import math
 import logging
 import threading
+from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import requests
@@ -17,6 +19,7 @@ import numpy as np
 # 2. Balance Price Range Volume Profile -> POC (Point of Control)
 # 3. Manipulation Sweep (Below Range for LONG / Above Range for SHORT)
 # 4. Reclaim + Displacement + POC Retest Entry Confirmation (5M)
+# + Separate Observation-Only ASTRO_WATCH Alert (15D Rough Estimate)
 # Bitget USDT-M Futures | ALERT ONLY
 # ============================================================
 
@@ -28,6 +31,7 @@ STATE_FILE = os.getenv("STATE_FILE", "bot_state.json")
 MOMENTUM_STATE_FILE = os.getenv("MOMENTUM_STATE_FILE", "momentum_bot_state.json")
 ACTIVE_TRADES_FILE = os.getenv("ACTIVE_TRADES_FILE", "active_trades_state.json")
 TRADE_HISTORY_FILE = os.getenv("TRADE_HISTORY_FILE", "trade_history.json")
+ASTRO_STATE_FILE = os.getenv("ASTRO_STATE_FILE", "astro_watch_state.json")
 
 TOKEN = (
     os.getenv("TELEGRAM_BOT_TOKEN")
@@ -50,6 +54,7 @@ CANDLE_LIMIT = 300
 MAX_WORKERS = max(1, int(os.getenv("MAX_WORKERS", "2")))
 API_INTERVAL = float(os.getenv("API_MIN_INTERVAL", "0.35"))
 DIRECTION_COOLDOWN_SEC = int(os.getenv("DIRECTION_COOLDOWN_SEC", "3600"))
+ASTRO_COOLDOWN_SEC = int(os.getenv("ASTRO_COOLDOWN_SEC", str(24 * 3600)))
 
 TIMEOUT = 20
 RETRIES = 4
@@ -632,6 +637,101 @@ def analyze_symbol_bpr_poc(symbol, d15, d5, funding_rate):
 
 
 # ============================================================
+# SEPARATE OBSERVATION-ONLY ASTRO WATCH (15D ROUGH ESTIMATE)
+# ============================================================
+
+def compute_astro_15d_watch(symbol, close_price, atr_val, now_ts=None):
+    """
+    Separate informational-only Astro Watch helper.
+    Does NOT generate real trade entries, SL, or TP targets.
+    """
+    ts = int(time.time()) if now_ts is None else int(now_ts)
+    dt = datetime.fromtimestamp(ts, tz=timezone.utc)
+
+    synodic_month = 29.530588
+    known_new_moon = datetime(2026, 1, 18, 19, 52, tzinfo=timezone.utc).timestamp()
+    days_since_new = ((ts - known_new_moon) / 86400.0) % synodic_month
+
+    if days_since_new < (synodic_month * 0.5):
+        bias = "LONG"
+        cycle_label = "Waxing Lunar Window"
+    else:
+        bias = "SHORT"
+        cycle_label = "Waning Lunar Window"
+
+    safe_price = max(float(close_price), 1e-8)
+    safe_atr = max(float(atr_val), safe_price * 0.005)
+    est_15d_move = safe_atr * math.sqrt(15.0) * 2.2
+    est_level = (safe_price + est_15d_move) if bias == "LONG" else max(1e-8, safe_price - est_15d_move)
+
+    window_id = f"{dt.year}-W{int(days_since_new // 15) + 1}-{bias}"
+
+    return {
+        "window_id": window_id,
+        "symbol": symbol,
+        "bias": bias,
+        "cycle_label": cycle_label,
+        "current_price": safe_price,
+        "est_15d_level": est_level,
+        "utc_str": dt.strftime("%Y-%m-%d %H:%M UTC"),
+    }
+
+
+def build_astro_watch_message(watch):
+    return (
+        f"🔮 ASTRO WATCH (OBSERVATION ONLY — NOT A TRADE SIGNAL)\n\n"
+        f"Coin: {watch['symbol']} ({watch['bias']} Bias)\n"
+        f"Cycle Window: {watch['cycle_label']} ({watch['utc_str']})\n"
+        f"Reference Price: {fmt(watch['current_price'])}\n"
+        f"15-Day Rough Est. Level: {fmt(watch['est_15d_level'])}\n\n"
+        f"Note: Yeh sirf time/cycle observation aur rough volatility estimate hai; "
+        f"asli trades sirf Balance Price Range + POC setup par hi depend karte hain."
+    )
+
+
+def run_astro_watch_check(symbols, price_map, now_ts):
+    if not symbols or not price_map:
+        return 0
+    astro_state = load_state(ASTRO_STATE_FILE, dict)
+    if not isinstance(astro_state, dict):
+        astro_state = {}
+
+    sent = 0
+    changed = False
+
+    ref_sym = "BTCUSDT" if "BTCUSDT" in price_map else symbols[0]
+    p_info = price_map.get(ref_sym)
+    if not p_info or float(p_info.get("close", 0.0) or 0.0) <= 0:
+        return 0
+
+    watch = compute_astro_15d_watch(
+        symbol=ref_sym,
+        close_price=float(p_info["close"]),
+        atr_val=float(p_info.get("atr15", p_info["close"] * 0.01) or p_info["close"] * 0.01),
+        now_ts=now_ts,
+    )
+
+    state_key = f"ASTRO:{ref_sym}"
+    last_entry = astro_state.get(state_key)
+    last_win = ""
+    last_ts = 0
+    if isinstance(last_entry, dict):
+        last_win = str(last_entry.get("window_id", ""))
+        last_ts = int(last_entry.get("ts", 0) or 0)
+
+    if watch["window_id"] != last_win and (now_ts - last_ts) >= ASTRO_COOLDOWN_SEC:
+        if send_telegram(build_astro_watch_message(watch)):
+            astro_state[state_key] = {"window_id": watch["window_id"], "ts": now_ts}
+            changed = True
+            sent += 1
+
+    if changed:
+        save_state(astro_state, ASTRO_STATE_FILE)
+
+    return sent
+
+
+# ============================================================
 # STATE, TP1/TP2/SL/TP3 TRACKER, HISTORY & TELEGRAM DISPATCH
 # ============================================================
 
@@ -846,11 +946,12 @@ def process_symbol(symbol, funding_map):
             "high": float(c5.high),
             "low": float(c5.low),
             "close": float(c5.close),
+            "atr15": float(d15.iloc[-1].atr),
         }
         return symbol, signals, reasons, price_info
     except Exception as exc:
         log.warning("Failed processing %s: %s", symbol, exc)
-        return symbol, [], {}, {"high": 0.0, "low": 0.0, "close": 0.0}
+        return symbol, [], {}, {"high": 0.0, "low": 0.0, "close": 0.0, "atr15": 0.0}
 
 
 def register_active_trade(active_trades, signal):
@@ -901,11 +1002,13 @@ def main():
     now_ts = int(time.time())
     all_signals = []
     total_reasons = {}
+    latest_price_map = {}
 
     with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
         futures = {pool.submit(process_symbol, s, funding_map): s for s in symbols}
         for f in as_completed(futures):
             symbol, sigs, reasons, price_info = f.result()
+            latest_price_map[symbol] = price_info
 
             for k, v in reasons.items():
                 total_reasons[k] = total_reasons.get(k, 0) + v
@@ -964,6 +1067,9 @@ def main():
         elif cooldown_changed:
             active_trades["_direction_cooldowns"] = dir_cooldowns
             save_state(active_trades, ACTIVE_TRADES_FILE)
+
+    astro_sent = run_astro_watch_check(symbols, latest_price_map, now_ts)
+    log.info("Astro watch check completed. Sent=%d [Observation Only]", astro_sent)
 
     active_skips = {k: v for k, v in total_reasons.items() if v > 0}
     log.info(

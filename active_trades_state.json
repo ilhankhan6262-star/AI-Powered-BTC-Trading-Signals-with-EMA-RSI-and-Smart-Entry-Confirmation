@@ -121,17 +121,5 @@
     "tp3": 333.32834543995403,
     "be_alerted": true,
     "tp2_alerted": false
-  },
-  "BPR_POC:XAUUSDT:LONG:1796654700000": {
-    "symbol": "XAUUSDT",
-    "engine": "BPR_POC",
-    "side": "LONG",
-    "entry": 3786.38,
-    "sl": 3753.711700680243,
-    "tp1": 3835.3824489796352,
-    "tp2": 3868.0507482993926,
-    "tp3": 3917.0531972790277,
-    "be_alerted": false,
-    "tp2_alerted": false
   }
 }

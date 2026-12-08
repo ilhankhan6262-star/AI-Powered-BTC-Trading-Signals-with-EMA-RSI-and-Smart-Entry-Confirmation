@@ -112,7 +112,9 @@
     "BPR_POC:ETHUSDT:LONG": 1796701341,
     "BPR_POC:DOGEUSDT:LONG": 1796686476,
     "BPR_POC:ADAUSDT:LONG": 1796720070,
-    "BPR_POC:ZETAUSDT:SHORT": 1796730128
+    "BPR_POC:ZETAUSDT:SHORT": 1796730128,
+    "BPR_POC:SOLUSDT:SHORT": 1796733902,
+    "BPR_POC:ZECUSDT:SHORT": 1796733902
   },
   "SWING:BNBUSDT:SHORT:1796367600000": {
     "symbol": "BNBUSDT",
@@ -195,6 +197,30 @@
     "tp1": 0.05199735832625147,
     "tp2": 0.03442893054375245,
     "tp3": 0.008076288870003917,
+    "be_alerted": false,
+    "tp2_alerted": false
+  },
+  "BPR_POC:SOLUSDT:SHORT:1796733000000": {
+    "symbol": "SOLUSDT",
+    "engine": "BPR_POC",
+    "side": "SHORT",
+    "entry": 60.094,
+    "sl": 60.71792414670274,
+    "tp1": 59.15811377994589,
+    "tp2": 58.534189633243145,
+    "tp3": 57.598303413189036,
+    "be_alerted": false,
+    "tp2_alerted": false
+  },
+  "BPR_POC:ZECUSDT:SHORT:1796733000000": {
+    "symbol": "ZECUSDT",
+    "engine": "BPR_POC",
+    "side": "SHORT",
+    "entry": 757.84,
+    "sl": 772.922146589643,
+    "tp1": 735.2167801155356,
+    "tp2": 720.1346335258925,
+    "tp3": 697.511413641428,
     "be_alerted": false,
     "tp2_alerted": false
   }

@@ -152,18 +152,6 @@
     "be_alerted": false,
     "tp2_alerted": false
   },
-  "BPR_POC:ETHUSDT:LONG:1796699700000": {
-    "symbol": "ETHUSDT",
-    "engine": "BPR_POC",
-    "side": "LONG",
-    "entry": 1436.7,
-    "sl": 1436.7,
-    "tp1": 1460.4044795807724,
-    "tp2": 1476.207465967954,
-    "tp3": 1499.9119455487264,
-    "be_alerted": true,
-    "tp2_alerted": false
-  },
   "BPR_POC:ADAUSDT:LONG:1796718600000": {
     "symbol": "ADAUSDT",
     "engine": "BPR_POC",

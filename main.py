@@ -13,12 +13,14 @@ import numpy as np
 
 
 # ============================================================
-# MASTER AMD + BALANCE PRICE RANGE (POC RETEST) BOT v7.2
-# Single-Engine Precision Setup (15M Candle Close):
-# 1. Balance Price Range (Accumulation Box on 15M)
-# 2. Balance Price Range Volume Profile -> POC (Point of Control)
-# 3. Manipulation Sweep + Support/POC Absorption Guard
-# 4. Reclaim + POC Retest + 15M Delta & Absorption Proxy
+# MASTER AMD + BALANCE PRICE RANGE (POC RETEST) BOT v7.3
+# Adaptive Regime + Single-Engine Precision Setup (15M Close):
+# 1. Market Regime Detection (LOW_VOL / NORMAL_VOL / HIGH_VOL)
+# 2. Balance Price Range (Accumulation Box on 15M)
+# 3. Balance Price Range Volume Profile -> POC (Point of Control)
+# 4. Manipulation Sweep + Support/POC Absorption Guard
+# 5. Reclaim + POC Retest + 15M Delta & Absorption Proxy
+# 6. Adaptive SL / TP1 / TP2 / TP3 Exit Levels
 # + Separate Observation-Only ASTRO_WATCH Alert (7D + 15D Rough Estimate)
 # Bitget USDT-M Futures | ALERT ONLY
 # ============================================================
@@ -85,7 +87,7 @@ MAX_LONG_LOWER_WICK_ABSORPTION = float(os.getenv("MAX_LONG_LOWER_WICK_ABSORPTION
 MAX_OPPOSITE_DELTA_PCT = float(os.getenv("MAX_OPPOSITE_DELTA_PCT", "35.0"))
 MAX_CROWDED_FUNDING_RATE = float(os.getenv("MAX_CROWDED_FUNDING_RATE", "0.0008"))
 
-# Risk & Reward
+# Base Risk & Reward
 MIN_SL_PCT = float(os.getenv("MIN_SL_PCT", "0.0022"))
 GOLD_MIN_SL_PCT = float(os.getenv("GOLD_MIN_SL_PCT", "0.0012"))
 RR_TP1 = float(os.getenv("RR_TP1", "1.5"))
@@ -145,7 +147,7 @@ logging.basicConfig(
 log = logging.getLogger("bpr-poc-bot")
 
 SESSION = requests.Session()
-SESSION.headers.update({"User-Agent": "BalancePriceRange-POC-Bot/7.2"})
+SESSION.headers.update({"User-Agent": "BalancePriceRange-POC-Bot/7.3"})
 
 API_LOCK = threading.Lock()
 LAST_API_CALL = 0.0
@@ -293,7 +295,7 @@ def select_symbols(contracts=None, tickers=None):
 
 
 # ============================================================
-# INDICATORS, FLOW & ABSORPTION PROXY + BALANCE PRICE RANGE (POC)
+# INDICATORS, REGIME ADAPTATION, FLOW & BALANCE PRICE RANGE (POC)
 # ============================================================
 
 def add_indicators(df):
@@ -345,6 +347,54 @@ def fetch_candles(symbol, granularity, limit=CANDLE_LIMIT):
         raise RuntimeError(f"Not enough closed candles for {symbol} {granularity}: {len(df)}")
 
     return add_indicators(df.reset_index(drop=True))
+
+
+def detect_market_regime(d15):
+    """
+    Adapts volatility & exit scaling to current 15M market regime
+    without running heavy per-tick backtest loops.
+    """
+    c15 = d15.iloc[-1]
+    close_p = max(float(c15.close), 1e-8)
+    atr_p = max(float(c15.atr), close_p * 0.001)
+    atr_pct = (atr_p / close_p) * 100.0
+
+    hist_atr_pct = ((d15["atr"].iloc[-60:] / d15["close"].iloc[-60:].replace(0, np.nan)) * 100.0).dropna()
+    med_atr_pct = float(hist_atr_pct.median()) if len(hist_atr_pct) > 0 else atr_pct
+
+    if atr_pct >= med_atr_pct * 1.25 or atr_pct >= 1.15:
+        regime = "HIGH_VOL"
+        return {
+            "regime": regime,
+            "mode_label": "Wide Buffer + Extended TP",
+            "poc_tol_mult": 1.20,
+            "sl_buffer_mult": 1.25,
+            "tp1_mult": RR_TP1,
+            "tp2_mult": RR_TP2 + 0.35,
+            "tp3_mult": RR_TP3 + 0.75,
+        }
+
+    if atr_pct <= med_atr_pct * 0.78 or atr_pct <= 0.35:
+        regime = "LOW_VOL"
+        return {
+            "regime": regime,
+            "mode_label": "Tight Range + Measured TP",
+            "poc_tol_mult": 0.85,
+            "sl_buffer_mult": 0.90,
+            "tp1_mult": max(1.2, RR_TP1 - 0.15),
+            "tp2_mult": max(1.9, RR_TP2 - 0.30),
+            "tp3_mult": max(3.0, RR_TP3 - 0.50),
+        }
+
+    return {
+        "regime": "NORMAL_VOL",
+        "mode_label": "Balanced Adaptive TP/SL",
+        "poc_tol_mult": 1.00,
+        "sl_buffer_mult": 1.00,
+        "tp1_mult": RR_TP1,
+        "tp2_mult": RR_TP2,
+        "tp3_mult": RR_TP3,
+    }
 
 
 def compute_15m_flow_and_absorption(candle, prev_candle=None):
@@ -490,12 +540,13 @@ def is_crowded_funding(side, funding_rate):
 
 
 # ============================================================
-# SINGLE ENGINE: BALANCE PRICE RANGE + POC RETEST (15M CLOSE)
+# SINGLE ENGINE: ADAPTIVE BALANCE PRICE RANGE + POC RETEST (15M CLOSE)
 # ============================================================
 
-def find_best_bpr_poc_setup(d15):
+def find_best_bpr_poc_setup(d15, regime_cfg):
     """
-    Searches recent 15M price action using Balance Price Range (BPR) + POC:
+    Searches recent 15M price action using Balance Price Range (BPR) + POC
+    adapted to current 15M market volatility regime:
       1) Balance Price Range box (15M sideways consolidation)
       2) High-volume POC line inside the Balance Price Range
       3) Manipulation sweep + support/POC absorption guard
@@ -506,6 +557,9 @@ def find_best_bpr_poc_setup(d15):
     entry = float(c15.close)
     atr15 = max(float(c15.atr), entry * 0.001)
     flow = compute_15m_flow_and_absorption(c15, prev15)
+
+    poc_tol = POC_TOUCH_TOLERANCE_ATR * regime_cfg["poc_tol_mult"]
+    sl_buf_mult = regime_cfg["sl_buffer_mult"]
 
     for post_bars in range(2, MAX_SWEEP_AGE_BARS + 1):
         post_df = d15.iloc[-post_bars:]
@@ -547,7 +601,7 @@ def find_best_bpr_poc_setup(d15):
                 reclaimed_range = float(c15.close) > bpr_low
 
                 touched_poc = (
-                    float(c15.low) <= poc + POC_TOUCH_TOLERANCE_ATR * atr15
+                    float(c15.low) <= poc + poc_tol * atr15
                     and float(c15.low) >= bpr_low - 0.35 * atr15
                 )
                 bullish_confirm = (
@@ -558,8 +612,11 @@ def find_best_bpr_poc_setup(d15):
 
                 if pushed_above_poc and reclaimed_range and touched_poc and bullish_confirm:
                     retest_low = min(float(c15.low), float(prev15.low))
-                    raw_sl = min(retest_low - 0.35 * atr15, poc - 1.15 * atr15)
-                    sl = max(raw_sl, post_low - 0.25 * atr15)
+                    raw_sl = min(
+                        retest_low - 0.35 * sl_buf_mult * atr15,
+                        poc - 1.15 * sl_buf_mult * atr15,
+                    )
+                    sl = max(raw_sl, post_low - 0.25 * sl_buf_mult * atr15)
                     return {
                         "side": "LONG",
                         "bpr_high": bpr_high,
@@ -591,7 +648,7 @@ def find_best_bpr_poc_setup(d15):
                 reclaimed_range = float(c15.close) < bpr_high
 
                 touched_poc = (
-                    float(c15.high) >= poc - POC_TOUCH_TOLERANCE_ATR * atr15
+                    float(c15.high) >= poc - poc_tol * atr15
                     and float(c15.high) <= bpr_high + 0.35 * atr15
                 )
                 bearish_confirm = (
@@ -602,8 +659,11 @@ def find_best_bpr_poc_setup(d15):
 
                 if pushed_below_poc and reclaimed_range and touched_poc and bearish_confirm:
                     retest_high = max(float(c15.high), float(prev15.high))
-                    raw_sl = max(retest_high + 0.35 * atr15, poc + 1.15 * atr15)
-                    sl = min(raw_sl, post_high + 0.25 * atr15)
+                    raw_sl = max(
+                        retest_high + 0.35 * sl_buf_mult * atr15,
+                        poc + 1.15 * sl_buf_mult * atr15,
+                    )
+                    sl = min(raw_sl, post_high + 0.25 * sl_buf_mult * atr15)
                     return {
                         "side": "SHORT",
                         "bpr_high": bpr_high,
@@ -619,23 +679,27 @@ def find_best_bpr_poc_setup(d15):
     return None
 
 
-def build_bpr_levels(entry, raw_sl, atr15, bpr_high, bpr_low, side, symbol=""):
+def build_bpr_levels(entry, raw_sl, atr15, bpr_high, bpr_low, side, regime_cfg, symbol=""):
     min_pct = GOLD_MIN_SL_PCT if symbol == GOLD else MIN_SL_PCT
-    atr_floor = atr15 * 0.85
+    atr_floor = atr15 * 0.85 * regime_cfg["sl_buffer_mult"]
+
+    tp1_rr = regime_cfg["tp1_mult"]
+    tp2_rr = regime_cfg["tp2_mult"]
+    tp3_rr = regime_cfg["tp3_mult"]
 
     if side == "LONG":
         risk = max(entry - raw_sl, max(atr_floor, entry * min_pct))
         sl = entry - risk
-        tp1 = max(entry + RR_TP1 * risk, bpr_high)
-        tp2 = entry + RR_TP2 * risk
-        tp3 = entry + RR_TP3 * risk
+        tp1 = max(entry + tp1_rr * risk, bpr_high)
+        tp2 = entry + tp2_rr * risk
+        tp3 = entry + tp3_rr * risk
         return {"entry": entry, "sl": sl, "tp1": tp1, "tp2": tp2, "tp3": tp3}
 
     risk = max(raw_sl - entry, max(atr_floor, entry * min_pct))
     sl = entry + risk
-    tp1 = min(entry - RR_TP1 * risk, bpr_low)
-    tp2 = entry - RR_TP2 * risk
-    tp3 = entry - RR_TP3 * risk
+    tp1 = min(entry - tp1_rr * risk, bpr_low)
+    tp2 = entry - tp2_rr * risk
+    tp3 = entry - tp3_rr * risk
     return {"entry": entry, "sl": sl, "tp1": tp1, "tp2": tp2, "tp3": tp3}
 
 
@@ -648,7 +712,8 @@ def analyze_symbol_bpr_poc(symbol, d15, funding_rate):
         "opposite_flow_skip": 0,
     }
 
-    setup = find_best_bpr_poc_setup(d15)
+    regime_cfg = detect_market_regime(d15)
+    setup = find_best_bpr_poc_setup(d15, regime_cfg)
     if not setup:
         reasons["no_bpr_poc_setup"] += 1
         return [], reasons
@@ -687,6 +752,7 @@ def analyze_symbol_bpr_poc(symbol, d15, funding_rate):
         bpr_high=setup["bpr_high"],
         bpr_low=setup["bpr_low"],
         side=side,
+        regime_cfg=regime_cfg,
         symbol=symbol,
     )
 
@@ -713,6 +779,8 @@ def analyze_symbol_bpr_poc(symbol, d15, funding_rate):
         "flow_bias15": flow["bias"],
         "absorption_pct15": float(flow["absorption_pct"]),
         "action_bias": action_bias,
+        "regime": regime_cfg["regime"],
+        "adaptive_mode": regime_cfg["mode_label"],
         "poc": setup["poc"],
         "bpr_low": setup["bpr_low"],
         "bpr_high": setup["bpr_high"],
@@ -1005,14 +1073,15 @@ def build_signal_message(signal):
         f"🎯 BALANCE PRICE RANGE + POC SIGNAL (15M CLOSE)\n\n"
         f"Coin: {signal['symbol']} ({side_icon})\n"
         f"Action Bias: {signal['action_bias']}\n"
+        f"Market Regime: {signal['regime']} ({signal['adaptive_mode']})\n"
         f"Balance Price Range: {fmt(signal['bpr_low'])} - {fmt(signal['bpr_high'])}\n"
         f"Manipulation Sweep: {fmt(signal['sweep_extreme'])}\n"
         f"POC (Point of Control): {fmt(signal['poc'])}\n\n"
         f"Entry (15M Close POC Retest): {fmt(signal['entry'])}\n"
         f"Stop Loss: {fmt(signal['sl'])}\n"
-        f"TP1 (Range Edge / 1.5R): {fmt(signal['tp1'])}\n"
-        f"TP2 (2.5R): {fmt(signal['tp2'])}\n"
-        f"TP3 (4.0R Distribution): {fmt(signal['tp3'])}\n\n"
+        f"TP1 (Range Edge / Adaptive): {fmt(signal['tp1'])}\n"
+        f"TP2 (Adaptive): {fmt(signal['tp2'])}\n"
+        f"TP3 (Adaptive Distribution): {fmt(signal['tp3'])}\n\n"
         f"Buy/Sell Proxy (15M): {signal['flow_bias15']} ({delta_sign}{signal['delta_pct15']:.1f}%) | "
         f"Absorption: {signal['absorption_pct15']:.0f}%\n"
         f"Volume Expansion (15M): x{signal['volume_ratio15']:.2f} | RSI (15M): {signal['rsi15']:.1f}\n"
@@ -1083,7 +1152,7 @@ def is_in_direction_cooldown(cooldowns, symbol, side, now_ts):
 
 
 def main():
-    log.info("Running Single-Engine Balance Price Range + POC Bot v7.2 (15M Close + Absorption Guard)")
+    log.info("Running Single-Engine Balance Price Range + POC Bot v7.3 (Adaptive Regime + 15M Close)")
     if not TOKEN or not CHAT_ID:
         log.warning("Telegram credentials not set (TOKEN=%s, CHAT_ID=%s)", bool(TOKEN), bool(CHAT_ID))
 
@@ -1162,8 +1231,8 @@ def main():
             active_trades["_direction_cooldowns"] = dir_cooldowns
             save_state(active_trades, ACTIVE_TRADES_FILE)
             log.info(
-                "BPR_POC Signal dispatched -> %s %s | BPR=%s-%s POC=%s Entry=%s SL=%s TP1=%s TP2=%s TP3=%s Flow=%s Abs=%.0f%%",
-                sym, side,
+                "BPR_POC Signal dispatched -> %s %s [%s] | BPR=%s-%s POC=%s Entry=%s SL=%s TP1=%s TP2=%s TP3=%s Flow=%s Abs=%.0f%%",
+                sym, side, signal["regime"],
                 fmt(signal["bpr_low"]), fmt(signal["bpr_high"]), fmt(signal["poc"]),
                 fmt(signal["entry"]), fmt(signal["sl"]),
                 fmt(signal["tp1"]), fmt(signal["tp2"]), fmt(signal["tp3"]),

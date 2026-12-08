@@ -13,12 +13,12 @@ import numpy as np
 
 
 # ============================================================
-# MASTER AMD + BALANCE PRICE RANGE (POC RETEST) BOT v7.1
-# Single-Engine Precision Setup:
+# MASTER AMD + BALANCE PRICE RANGE (POC RETEST) BOT v7.2
+# Single-Engine Precision Setup (15M Candle Close):
 # 1. Balance Price Range (Accumulation Box on 15M)
 # 2. Balance Price Range Volume Profile -> POC (Point of Control)
-# 3. Manipulation Sweep (Below Range for LONG / Above Range for SHORT)
-# 4. Reclaim + POC Retest + 15M Volume Delta Proxy on 15M Candle Close
+# 3. Manipulation Sweep + Support/POC Absorption Guard
+# 4. Reclaim + POC Retest + 15M Delta & Absorption Proxy
 # + Separate Observation-Only ASTRO_WATCH Alert (7D + 15D Rough Estimate)
 # Bitget USDT-M Futures | ALERT ONLY
 # ============================================================
@@ -78,8 +78,10 @@ MAX_SWEEP_AGE_BARS = int(os.getenv("MAX_SWEEP_AGE_BARS", "10"))
 # POC Retest Entry Confirmation parameters on 15M Candle Close
 POC_TOUCH_TOLERANCE_ATR = float(os.getenv("POC_TOUCH_TOLERANCE_ATR", "0.45"))
 MIN_ENTRY_BODY_RATIO = float(os.getenv("MIN_ENTRY_BODY_RATIO", "0.32"))
+MIN_SHORT_BODY_RATIO = float(os.getenv("MIN_SHORT_BODY_RATIO", "0.42"))
 MIN_ENTRY_VOLUME_RATIO = float(os.getenv("MIN_ENTRY_VOLUME_RATIO", "0.85"))
 MAX_OPPOSITE_WICK_RATIO = float(os.getenv("MAX_OPPOSITE_WICK_RATIO", "0.48"))
+MAX_LONG_LOWER_WICK_ABSORPTION = float(os.getenv("MAX_LONG_LOWER_WICK_ABSORPTION", "0.38"))
 MAX_OPPOSITE_DELTA_PCT = float(os.getenv("MAX_OPPOSITE_DELTA_PCT", "35.0"))
 MAX_CROWDED_FUNDING_RATE = float(os.getenv("MAX_CROWDED_FUNDING_RATE", "0.0008"))
 
@@ -143,7 +145,7 @@ logging.basicConfig(
 log = logging.getLogger("bpr-poc-bot")
 
 SESSION = requests.Session()
-SESSION.headers.update({"User-Agent": "BalancePriceRange-POC-Bot/7.1"})
+SESSION.headers.update({"User-Agent": "BalancePriceRange-POC-Bot/7.2"})
 
 API_LOCK = threading.Lock()
 LAST_API_CALL = 0.0
@@ -291,7 +293,7 @@ def select_symbols(contracts=None, tickers=None):
 
 
 # ============================================================
-# INDICATORS, VOLUME DELTA PROXY & BALANCE PRICE RANGE (POC)
+# INDICATORS, FLOW & ABSORPTION PROXY + BALANCE PRICE RANGE (POC)
 # ============================================================
 
 def add_indicators(df):
@@ -345,10 +347,10 @@ def fetch_candles(symbol, granularity, limit=CANDLE_LIMIT):
     return add_indicators(df.reset_index(drop=True))
 
 
-def compute_15m_delta_proxy(candle):
+def compute_15m_flow_and_absorption(candle, prev_candle=None):
     """
-    Approximates 15M buying vs selling pressure from closed candle OHLC + volume
-    (since public historical candles do not expose raw tick-by-tick bid/ask books).
+    Approximates 15M buying vs selling pressure and wick/lower-tail absorption
+    from closed candle OHLC + volume (proxy for level-by-level order flow).
     """
     high = float(candle.high)
     low = float(candle.low)
@@ -365,6 +367,25 @@ def compute_15m_delta_proxy(candle):
     est_sell_vol = vol * sell_share
     delta_pct = ((est_buy_vol - est_sell_vol) / vol * 100.0) if vol > 0 else 0.0
 
+    lower_wick = max(0.0, min(open_p, close_p) - low)
+    upper_wick = max(0.0, high - max(open_p, close_p))
+    lower_wick_ratio = lower_wick / spread
+    upper_wick_ratio = upper_wick / spread
+
+    prev_red_absorption = False
+    if prev_candle is not None:
+        prev_open = float(prev_candle.open)
+        prev_close = float(prev_candle.close)
+        prev_low = float(prev_candle.low)
+        prev_high = float(prev_candle.high)
+        prev_spread = max(prev_high - prev_low, 1e-12)
+        prev_is_red = prev_close < prev_open
+        prev_lower_wick_ratio = max(0.0, min(prev_open, prev_close) - prev_low) / prev_spread
+        if prev_is_red and (prev_lower_wick_ratio >= 0.30 or close_p > prev_close):
+            prev_red_absorption = True
+
+    absorption_pct = min(100.0, max(0.0, lower_wick_ratio * 100.0 + (20.0 if prev_red_absorption else 0.0)))
+
     if delta_pct >= 12.0:
         bias = "BUY_PRESSURE"
     elif delta_pct <= -12.0:
@@ -375,8 +396,10 @@ def compute_15m_delta_proxy(candle):
     return {
         "delta_pct": delta_pct,
         "bias": bias,
-        "est_buy_vol": est_buy_vol,
-        "est_sell_vol": est_sell_vol,
+        "lower_wick_ratio": lower_wick_ratio,
+        "upper_wick_ratio": upper_wick_ratio,
+        "absorption_pct": absorption_pct,
+        "prev_red_absorption": prev_red_absorption,
     }
 
 
@@ -475,13 +498,14 @@ def find_best_bpr_poc_setup(d15):
     Searches recent 15M price action using Balance Price Range (BPR) + POC:
       1) Balance Price Range box (15M sideways consolidation)
       2) High-volume POC line inside the Balance Price Range
-      3) Manipulation sweep outside the Balance Price Range
+      3) Manipulation sweep + support/POC absorption guard
       4) Reclaim + POC retest entry confirmation on closed 15M candle
     """
     c15 = d15.iloc[-1]
     prev15 = d15.iloc[-2]
     entry = float(c15.close)
     atr15 = max(float(c15.atr), entry * 0.001)
+    flow = compute_15m_flow_and_absorption(c15, prev15)
 
     for post_bars in range(2, MAX_SWEEP_AGE_BARS + 1):
         post_df = d15.iloc[-post_bars:]
@@ -510,7 +534,7 @@ def find_best_bpr_poc_setup(d15):
             post_low = float(post_df.low.min())
             post_high = float(post_df.high.max())
 
-            # BULLISH: Balance Price Range -> Sweep Below Range -> Reclaim -> POC Retest LONG (15M Close)
+            # BULLISH: Balance Price Range -> Sweep Below Range / Support Absorption -> Reclaim -> POC Retest LONG
             sweep_below = bpr_low - post_low
             if (
                 sweep_below >= MIN_SWEEP_ATR * atr15
@@ -545,14 +569,21 @@ def find_best_bpr_poc_setup(d15):
                         "val": val,
                         "sweep_extreme": post_low,
                         "sl": sl,
+                        "support_absorbed": bool(
+                            flow["prev_red_absorption"] or flow["lower_wick_ratio"] >= 0.22
+                        ),
                     }
 
-            # BEARISH: Balance Price Range -> Sweep Above Range -> Reclaim -> POC Retest SHORT (15M Close)
+            # BEARISH: Balance Price Range -> Sweep Above Range -> Reclaim -> POC Retest SHORT
+            # Guarded against false short after a red candle with strong lower-wick absorption
             sweep_above = post_high - bpr_high
             if (
                 sweep_above >= MIN_SWEEP_ATR * atr15
                 and sweep_above <= MAX_SWEEP_ATR * atr15
                 and post_low >= bpr_low - 1.2 * atr15
+                and float(c15.body_ratio) >= MIN_SHORT_BODY_RATIO
+                and flow["lower_wick_ratio"] <= MAX_LONG_LOWER_WICK_ABSORPTION
+                and not flow["prev_red_absorption"]
             ):
                 max_pos = int(np.argmax(post_df.high.to_numpy()))
                 after_sweep_df = post_df.iloc[max_pos:]
@@ -582,6 +613,7 @@ def find_best_bpr_poc_setup(d15):
                         "val": val,
                         "sweep_extreme": post_high,
                         "sl": sl,
+                        "support_absorbed": False,
                     }
 
     return None
@@ -622,6 +654,7 @@ def analyze_symbol_bpr_poc(symbol, d15, funding_rate):
         return [], reasons
 
     c15 = d15.iloc[-1]
+    prev15 = d15.iloc[-2]
     side = setup["side"]
 
     if is_crowded_funding(side, funding_rate):
@@ -632,11 +665,12 @@ def analyze_symbol_bpr_poc(symbol, d15, funding_rate):
         reasons["wick_trap_skip"] += 1
         return [], reasons
 
-    if float(c15.volume_ratio) < MIN_ENTRY_VOLUME_RATIO or float(c15.body_ratio) < MIN_ENTRY_BODY_RATIO:
+    min_body = MIN_SHORT_BODY_RATIO if side == "SHORT" else MIN_ENTRY_BODY_RATIO
+    if float(c15.volume_ratio) < MIN_ENTRY_VOLUME_RATIO or float(c15.body_ratio) < min_body:
         reasons["weak_entry_candle"] += 1
         return [], reasons
 
-    flow = compute_15m_delta_proxy(c15)
+    flow = compute_15m_flow_and_absorption(c15, prev15)
     if side == "LONG" and flow["delta_pct"] < -MAX_OPPOSITE_DELTA_PCT:
         reasons["opposite_flow_skip"] += 1
         return [], reasons
@@ -657,6 +691,15 @@ def analyze_symbol_bpr_poc(symbol, d15, funding_rate):
     )
 
     sweep_dir = "Below Balance Range" if side == "LONG" else "Above Balance Range"
+    if side == "LONG":
+        action_bias = (
+            "LONG Bias (Support / Red-Candle Absorption Confirmed)"
+            if setup.get("support_absorbed")
+            else "LONG Bias (Sweep Reclaim + POC Retest)"
+        )
+    else:
+        action_bias = "SHORT Bias (Rejection Below Range + POC Retest)"
+
     signal = {
         "engine": "BPR_POC",
         "symbol": symbol,
@@ -668,6 +711,8 @@ def analyze_symbol_bpr_poc(symbol, d15, funding_rate):
         "volume_ratio15": float(c15.volume_ratio),
         "delta_pct15": float(flow["delta_pct"]),
         "flow_bias15": flow["bias"],
+        "absorption_pct15": float(flow["absorption_pct"]),
+        "action_bias": action_bias,
         "poc": setup["poc"],
         "bpr_low": setup["bpr_low"],
         "bpr_high": setup["bpr_high"],
@@ -959,6 +1004,7 @@ def build_signal_message(signal):
     return (
         f"🎯 BALANCE PRICE RANGE + POC SIGNAL (15M CLOSE)\n\n"
         f"Coin: {signal['symbol']} ({side_icon})\n"
+        f"Action Bias: {signal['action_bias']}\n"
         f"Balance Price Range: {fmt(signal['bpr_low'])} - {fmt(signal['bpr_high'])}\n"
         f"Manipulation Sweep: {fmt(signal['sweep_extreme'])}\n"
         f"POC (Point of Control): {fmt(signal['poc'])}\n\n"
@@ -967,7 +1013,8 @@ def build_signal_message(signal):
         f"TP1 (Range Edge / 1.5R): {fmt(signal['tp1'])}\n"
         f"TP2 (2.5R): {fmt(signal['tp2'])}\n"
         f"TP3 (4.0R Distribution): {fmt(signal['tp3'])}\n\n"
-        f"Order Flow Proxy (15M): {signal['flow_bias15']} ({delta_sign}{signal['delta_pct15']:.1f}%)\n"
+        f"Buy/Sell Proxy (15M): {signal['flow_bias15']} ({delta_sign}{signal['delta_pct15']:.1f}%) | "
+        f"Absorption: {signal['absorption_pct15']:.0f}%\n"
         f"Volume Expansion (15M): x{signal['volume_ratio15']:.2f} | RSI (15M): {signal['rsi15']:.1f}\n"
         f"Funding Rate: {signal['funding_rate']*100:.4f}%\n"
         f"Setup: {signal['confirmation']}\n\n"
@@ -1036,7 +1083,7 @@ def is_in_direction_cooldown(cooldowns, symbol, side, now_ts):
 
 
 def main():
-    log.info("Running Single-Engine Balance Price Range + POC Bot v7.1 (15M Close + Flow Proxy)")
+    log.info("Running Single-Engine Balance Price Range + POC Bot v7.2 (15M Close + Absorption Guard)")
     if not TOKEN or not CHAT_ID:
         log.warning("Telegram credentials not set (TOKEN=%s, CHAT_ID=%s)", bool(TOKEN), bool(CHAT_ID))
 
@@ -1115,12 +1162,12 @@ def main():
             active_trades["_direction_cooldowns"] = dir_cooldowns
             save_state(active_trades, ACTIVE_TRADES_FILE)
             log.info(
-                "BPR_POC Signal dispatched -> %s %s | BPR=%s-%s POC=%s Entry=%s SL=%s TP1=%s TP2=%s TP3=%s Flow=%s",
+                "BPR_POC Signal dispatched -> %s %s | BPR=%s-%s POC=%s Entry=%s SL=%s TP1=%s TP2=%s TP3=%s Flow=%s Abs=%.0f%%",
                 sym, side,
                 fmt(signal["bpr_low"]), fmt(signal["bpr_high"]), fmt(signal["poc"]),
                 fmt(signal["entry"]), fmt(signal["sl"]),
                 fmt(signal["tp1"]), fmt(signal["tp2"]), fmt(signal["tp3"]),
-                signal["flow_bias15"],
+                signal["flow_bias15"], signal["absorption_pct15"],
             )
         elif cooldown_changed:
             active_trades["_direction_cooldowns"] = dir_cooldowns

@@ -18,7 +18,7 @@ import numpy as np
 # 1. Balance Price Range (Accumulation Box on 15M)
 # 2. Balance Price Range Volume Profile -> POC (Point of Control)
 # 3. Manipulation Sweep (Below Range for LONG / Above Range for SHORT)
-# 4. Reclaim + POC Retest Entry Confirmation on 15M Candle Close
+# 4. Reclaim + POC Retest + 15M Volume Delta Proxy on 15M Candle Close
 # + Separate Observation-Only ASTRO_WATCH Alert (7D + 15D Rough Estimate)
 # Bitget USDT-M Futures | ALERT ONLY
 # ============================================================
@@ -80,6 +80,7 @@ POC_TOUCH_TOLERANCE_ATR = float(os.getenv("POC_TOUCH_TOLERANCE_ATR", "0.45"))
 MIN_ENTRY_BODY_RATIO = float(os.getenv("MIN_ENTRY_BODY_RATIO", "0.32"))
 MIN_ENTRY_VOLUME_RATIO = float(os.getenv("MIN_ENTRY_VOLUME_RATIO", "0.85"))
 MAX_OPPOSITE_WICK_RATIO = float(os.getenv("MAX_OPPOSITE_WICK_RATIO", "0.48"))
+MAX_OPPOSITE_DELTA_PCT = float(os.getenv("MAX_OPPOSITE_DELTA_PCT", "35.0"))
 MAX_CROWDED_FUNDING_RATE = float(os.getenv("MAX_CROWDED_FUNDING_RATE", "0.0008"))
 
 # Risk & Reward
@@ -290,7 +291,7 @@ def select_symbols(contracts=None, tickers=None):
 
 
 # ============================================================
-# INDICATORS & BALANCE PRICE RANGE (POC) CALCULATOR
+# INDICATORS, VOLUME DELTA PROXY & BALANCE PRICE RANGE (POC)
 # ============================================================
 
 def add_indicators(df):
@@ -342,6 +343,41 @@ def fetch_candles(symbol, granularity, limit=CANDLE_LIMIT):
         raise RuntimeError(f"Not enough closed candles for {symbol} {granularity}: {len(df)}")
 
     return add_indicators(df.reset_index(drop=True))
+
+
+def compute_15m_delta_proxy(candle):
+    """
+    Approximates 15M buying vs selling pressure from closed candle OHLC + volume
+    (since public historical candles do not expose raw tick-by-tick bid/ask books).
+    """
+    high = float(candle.high)
+    low = float(candle.low)
+    open_p = float(candle.open)
+    close_p = float(candle.close)
+    vol = max(float(candle.volume), 0.0)
+    spread = max(high - low, 1e-12)
+
+    close_pos = (close_p - low) / spread
+    buy_share = min(1.0, max(0.0, close_pos))
+    sell_share = 1.0 - buy_share
+
+    est_buy_vol = vol * buy_share
+    est_sell_vol = vol * sell_share
+    delta_pct = ((est_buy_vol - est_sell_vol) / vol * 100.0) if vol > 0 else 0.0
+
+    if delta_pct >= 12.0:
+        bias = "BUY_PRESSURE"
+    elif delta_pct <= -12.0:
+        bias = "SELL_PRESSURE"
+    else:
+        bias = "BALANCED"
+
+    return {
+        "delta_pct": delta_pct,
+        "bias": bias,
+        "est_buy_vol": est_buy_vol,
+        "est_sell_vol": est_sell_vol,
+    }
 
 
 def compute_balance_price_range_poc(bpr_df, bins=BPR_VP_BINS):
@@ -577,6 +613,7 @@ def analyze_symbol_bpr_poc(symbol, d15, funding_rate):
         "crowded_funding_skip": 0,
         "wick_trap_skip": 0,
         "weak_entry_candle": 0,
+        "opposite_flow_skip": 0,
     }
 
     setup = find_best_bpr_poc_setup(d15)
@@ -597,6 +634,14 @@ def analyze_symbol_bpr_poc(symbol, d15, funding_rate):
 
     if float(c15.volume_ratio) < MIN_ENTRY_VOLUME_RATIO or float(c15.body_ratio) < MIN_ENTRY_BODY_RATIO:
         reasons["weak_entry_candle"] += 1
+        return [], reasons
+
+    flow = compute_15m_delta_proxy(c15)
+    if side == "LONG" and flow["delta_pct"] < -MAX_OPPOSITE_DELTA_PCT:
+        reasons["opposite_flow_skip"] += 1
+        return [], reasons
+    if side == "SHORT" and flow["delta_pct"] > MAX_OPPOSITE_DELTA_PCT:
+        reasons["opposite_flow_skip"] += 1
         return [], reasons
 
     entry = float(c15.close)
@@ -621,6 +666,8 @@ def analyze_symbol_bpr_poc(symbol, d15, funding_rate):
         "candle_ts": int(c15.timestamp),
         "rsi15": float(c15.rsi),
         "volume_ratio15": float(c15.volume_ratio),
+        "delta_pct15": float(flow["delta_pct"]),
+        "flow_bias15": flow["bias"],
         "poc": setup["poc"],
         "bpr_low": setup["bpr_low"],
         "bpr_high": setup["bpr_high"],
@@ -908,6 +955,7 @@ def check_active_trades_for_break_even(symbol, candle_high, candle_low, close_pr
 
 def build_signal_message(signal):
     side_icon = "🟢 LONG" if signal["side"] == "LONG" else "🔴 SHORT"
+    delta_sign = "+" if signal["delta_pct15"] >= 0 else ""
     return (
         f"🎯 BALANCE PRICE RANGE + POC SIGNAL (15M CLOSE)\n\n"
         f"Coin: {signal['symbol']} ({side_icon})\n"
@@ -919,6 +967,7 @@ def build_signal_message(signal):
         f"TP1 (Range Edge / 1.5R): {fmt(signal['tp1'])}\n"
         f"TP2 (2.5R): {fmt(signal['tp2'])}\n"
         f"TP3 (4.0R Distribution): {fmt(signal['tp3'])}\n\n"
+        f"Order Flow Proxy (15M): {signal['flow_bias15']} ({delta_sign}{signal['delta_pct15']:.1f}%)\n"
         f"Volume Expansion (15M): x{signal['volume_ratio15']:.2f} | RSI (15M): {signal['rsi15']:.1f}\n"
         f"Funding Rate: {signal['funding_rate']*100:.4f}%\n"
         f"Setup: {signal['confirmation']}\n\n"
@@ -987,7 +1036,7 @@ def is_in_direction_cooldown(cooldowns, symbol, side, now_ts):
 
 
 def main():
-    log.info("Running Single-Engine Balance Price Range + POC Bot v7.1 (15M Close Confirmation)")
+    log.info("Running Single-Engine Balance Price Range + POC Bot v7.1 (15M Close + Flow Proxy)")
     if not TOKEN or not CHAT_ID:
         log.warning("Telegram credentials not set (TOKEN=%s, CHAT_ID=%s)", bool(TOKEN), bool(CHAT_ID))
 
@@ -1066,11 +1115,12 @@ def main():
             active_trades["_direction_cooldowns"] = dir_cooldowns
             save_state(active_trades, ACTIVE_TRADES_FILE)
             log.info(
-                "BPR_POC Signal dispatched -> %s %s | BPR=%s-%s POC=%s Entry=%s SL=%s TP1=%s TP2=%s TP3=%s",
+                "BPR_POC Signal dispatched -> %s %s | BPR=%s-%s POC=%s Entry=%s SL=%s TP1=%s TP2=%s TP3=%s Flow=%s",
                 sym, side,
                 fmt(signal["bpr_low"]), fmt(signal["bpr_high"]), fmt(signal["poc"]),
                 fmt(signal["entry"]), fmt(signal["sl"]),
                 fmt(signal["tp1"]), fmt(signal["tp2"]), fmt(signal["tp3"]),
+                signal["flow_bias15"],
             )
         elif cooldown_changed:
             active_trades["_direction_cooldowns"] = dir_cooldowns

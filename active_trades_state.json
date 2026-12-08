@@ -110,7 +110,8 @@
     "BPR_POC:POWERUSDT:LONG": 1796614559,
     "BPR_POC:ANTUSDT:LONG": 1796644374,
     "BPR_POC:ETHUSDT:LONG": 1796686476,
-    "BPR_POC:DOGEUSDT:LONG": 1796686476
+    "BPR_POC:DOGEUSDT:LONG": 1796686476,
+    "BPR_POC:ADAUSDT:LONG": 1796689489
   },
   "SWING:BNBUSDT:SHORT:1796367600000": {
     "symbol": "BNBUSDT",
@@ -122,18 +123,6 @@
     "tp2": 395.57061877863754,
     "tp3": 333.32834543995403,
     "be_alerted": true,
-    "tp2_alerted": false
-  },
-  "BPR_POC:ETHUSDT:LONG:1796685300000": {
-    "symbol": "ETHUSDT",
-    "engine": "BPR_POC",
-    "side": "LONG",
-    "entry": 1459.91,
-    "sl": 1443.2447168506844,
-    "tp1": 1484.9079247239736,
-    "tp2": 1501.5732078732892,
-    "tp3": 1526.5711325972627,
-    "be_alerted": false,
     "tp2_alerted": false
   },
   "BPR_POC:SOLUSDT:LONG:1796685300000": {
@@ -148,15 +137,15 @@
     "be_alerted": false,
     "tp2_alerted": false
   },
-  "BPR_POC:DOGEUSDT:LONG:1796685300000": {
-    "symbol": "DOGEUSDT",
+  "BPR_POC:ADAUSDT:LONG:1796688000000": {
+    "symbol": "ADAUSDT",
     "engine": "BPR_POC",
     "side": "LONG",
-    "entry": 0.04903,
-    "sl": 0.04867315580569652,
-    "tp1": 0.04956526629145522,
-    "tp2": 0.04992211048575869,
-    "tp3": 0.05045737677721391,
+    "entry": 0.1295,
+    "sl": 0.12873723419164768,
+    "tp1": 0.1311,
+    "tp2": 0.13140691452088082,
+    "tp3": 0.13255106323340932,
     "be_alerted": false,
     "tp2_alerted": false
   }

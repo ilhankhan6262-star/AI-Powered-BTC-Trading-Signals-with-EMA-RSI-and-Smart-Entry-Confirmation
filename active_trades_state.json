@@ -96,7 +96,7 @@
     "SOLUSDT:SHORT": 1796395809,
     "BPR_POC:ZECUSDT:LONG": 1796408981,
     "BPR_POC:LTCUSDT:SHORT": 1796454219,
-    "BPR_POC:XAUUSDT:LONG": 1796656282,
+    "BPR_POC:XAUUSDT:LONG": 1796744859,
     "BPR_POC:LTCUSDT:LONG": 1796465174,
     "BPR_POC:XAUUSDT:SHORT": 1796512908,
     "BPR_POC:ETHUSDT:SHORT": 1796594616,
@@ -128,52 +128,16 @@
     "be_alerted": true,
     "tp2_alerted": false
   },
-  "BPR_POC:SOLUSDT:LONG:1796685300000": {
-    "symbol": "SOLUSDT",
-    "engine": "BPR_POC",
-    "side": "LONG",
-    "entry": 59.678,
-    "sl": 58.79723738033025,
-    "tp1": 60.99914392950461,
-    "tp2": 61.879906549174365,
-    "tp3": 63.20105047867898,
-    "be_alerted": false,
-    "tp2_alerted": false
-  },
-  "BPR_POC:ANTUSDT:LONG:1796693400000": {
-    "symbol": "ANTUSDT",
-    "engine": "BPR_POC",
-    "side": "LONG",
-    "entry": 115.54,
-    "sl": 112.62257511115834,
-    "tp1": 119.9161373332625,
-    "tp2": 122.83356222210418,
-    "tp3": 127.20969955536667,
-    "be_alerted": false,
-    "tp2_alerted": false
-  },
-  "BPR_POC:ADAUSDT:LONG:1796718600000": {
-    "symbol": "ADAUSDT",
-    "engine": "BPR_POC",
-    "side": "LONG",
-    "entry": 0.1292,
-    "sl": 0.1292,
-    "tp1": 0.13055912646644027,
-    "tp2": 0.13146521077740045,
-    "tp3": 0.1328243372438407,
-    "be_alerted": true,
-    "tp2_alerted": false
-  },
   "BPR_POC:BTCUSDT:SHORT:1796723100000": {
     "symbol": "BTCUSDT",
     "engine": "BPR_POC",
     "side": "SHORT",
     "entry": 47511.9,
-    "sl": 48054.38078867283,
+    "sl": 47511.9,
     "tp1": 46698.17881699075,
     "tp2": 46155.69802831793,
     "tp3": 45341.97684530868,
-    "be_alerted": false,
+    "be_alerted": true,
     "tp2_alerted": false
   },
   "BPR_POC:ZETAUSDT:SHORT:1796728500000": {
@@ -193,11 +157,11 @@
     "engine": "BPR_POC",
     "side": "SHORT",
     "entry": 60.094,
-    "sl": 60.71792414670274,
+    "sl": 60.094,
     "tp1": 59.15811377994589,
     "tp2": 58.534189633243145,
     "tp3": 57.598303413189036,
-    "be_alerted": false,
+    "be_alerted": true,
     "tp2_alerted": false
   },
   "BPR_POC:ZECUSDT:SHORT:1796733000000": {
@@ -205,11 +169,11 @@
     "engine": "BPR_POC",
     "side": "SHORT",
     "entry": 757.84,
-    "sl": 772.922146589643,
+    "sl": 757.84,
     "tp1": 735.2167801155356,
     "tp2": 720.1346335258925,
     "tp3": 697.511413641428,
-    "be_alerted": false,
+    "be_alerted": true,
     "tp2_alerted": false
   },
   "BPR_POC:SOLUSDT:SHORT:1796737500000": {
@@ -217,10 +181,22 @@
     "engine": "BPR_POC",
     "side": "SHORT",
     "entry": 59.799,
-    "sl": 60.537903150785056,
+    "sl": 59.799,
     "tp1": 58.69064527382241,
     "tp2": 57.95174212303736,
     "tp3": 56.843387396859775,
+    "be_alerted": true,
+    "tp2_alerted": false
+  },
+  "BPR_POC:XAUUSDT:LONG:1796743800000": {
+    "symbol": "XAUUSDT",
+    "engine": "BPR_POC",
+    "side": "LONG",
+    "entry": 3784.35,
+    "sl": 3767.1939846287746,
+    "tp1": 3810.084023056838,
+    "tp2": 3833.244643807992,
+    "tp3": 3865.84107301332,
     "be_alerted": false,
     "tp2_alerted": false
   }

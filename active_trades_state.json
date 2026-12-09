@@ -134,11 +134,11 @@
     "engine": "BPR_POC",
     "side": "SHORT",
     "entry": 0.07835,
-    "sl": 0.07835,
+    "sl": 0.05199735832625147,
     "tp1": 0.05199735832625147,
     "tp2": 0.03442893054375245,
     "tp3": 0.008076288870003917,
     "be_alerted": true,
-    "tp2_alerted": false
+    "tp2_alerted": true
   }
 }

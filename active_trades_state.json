@@ -140,29 +140,5 @@
     "tp3": 0.008076288870003917,
     "be_alerted": true,
     "tp2_alerted": false
-  },
-  "BPR_POC:ADAUSDT:SHORT:1796753700000": {
-    "symbol": "ADAUSDT",
-    "engine": "BPR_POC",
-    "side": "SHORT",
-    "entry": 0.1304,
-    "sl": 0.1281,
-    "tp1": 0.1281,
-    "tp2": 0.12626587227321942,
-    "tp3": 0.1235097871220324,
-    "be_alerted": true,
-    "tp2_alerted": true
-  },
-  "BPR_POC:BTCUSDT:SHORT:1796782500000": {
-    "symbol": "BTCUSDT",
-    "engine": "BPR_POC",
-    "side": "SHORT",
-    "entry": 47281.1,
-    "sl": 47869.18028928121,
-    "tp1": 46398.97956607818,
-    "tp2": 45810.89927679696,
-    "tp3": 44928.778842875145,
-    "be_alerted": false,
-    "tp2_alerted": false
   }
 }

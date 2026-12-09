@@ -106,7 +106,7 @@
     "BPR_POC:BTCUSDT:LONG": 1796549354,
     "BPR_POC:BNBUSDT:LONG": 1796543451,
     "BPR_POC:SOLUSDT:LONG": 1796686476,
-    "BPR_POC:BTCUSDT:SHORT": 1796724521,
+    "BPR_POC:BTCUSDT:SHORT": 1796783600,
     "BPR_POC:POWERUSDT:LONG": 1796614559,
     "BPR_POC:ANTUSDT:LONG": 1796694449,
     "BPR_POC:ETHUSDT:LONG": 1796701341,
@@ -151,6 +151,18 @@
     "tp2": 0.12626587227321942,
     "tp3": 0.1235097871220324,
     "be_alerted": true,
+    "tp2_alerted": false
+  },
+  "BPR_POC:BTCUSDT:SHORT:1796782500000": {
+    "symbol": "BTCUSDT",
+    "engine": "BPR_POC",
+    "side": "SHORT",
+    "entry": 47281.1,
+    "sl": 47869.18028928121,
+    "tp1": 46398.97956607818,
+    "tp2": 45810.89927679696,
+    "tp3": 44928.778842875145,
+    "be_alerted": false,
     "tp2_alerted": false
   }
 }

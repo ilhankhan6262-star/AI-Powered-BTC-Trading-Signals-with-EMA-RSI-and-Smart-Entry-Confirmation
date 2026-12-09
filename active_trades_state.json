@@ -146,12 +146,12 @@
     "engine": "BPR_POC",
     "side": "SHORT",
     "entry": 0.1304,
-    "sl": 0.1304,
+    "sl": 0.1281,
     "tp1": 0.1281,
     "tp2": 0.12626587227321942,
     "tp3": 0.1235097871220324,
     "be_alerted": true,
-    "tp2_alerted": false
+    "tp2_alerted": true
   },
   "BPR_POC:BTCUSDT:SHORT:1796782500000": {
     "symbol": "BTCUSDT",

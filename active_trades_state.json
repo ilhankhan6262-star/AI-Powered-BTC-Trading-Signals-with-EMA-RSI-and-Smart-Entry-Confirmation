@@ -142,17 +142,5 @@
     "tp3": 0.008076288870003917,
     "be_alerted": true,
     "tp2_alerted": true
-  },
-  "BPR_POC:ENAUSDT:LONG:1796822100000": {
-    "symbol": "ENAUSDT",
-    "engine": "BPR_POC",
-    "side": "LONG",
-    "entry": 0.10559,
-    "sl": 0.10122506798391052,
-    "tp1": 0.11213739802413422,
-    "tp2": 0.11803005624585503,
-    "tp3": 0.12632342707642502,
-    "be_alerted": false,
-    "tp2_alerted": false
   }
 }

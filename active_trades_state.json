@@ -116,7 +116,8 @@
     "BPR_POC:SOLUSDT:SHORT": 1796739054,
     "BPR_POC:ZECUSDT:SHORT": 1796733902,
     "BPR_POC:ADAUSDT:SHORT": 1796754607,
-    "BPR_POC:ANTUSDT:SHORT": 1796818236
+    "BPR_POC:ANTUSDT:SHORT": 1796818236,
+    "BPR_POC:ENAUSDT:LONG": 1796823798
   },
   "SWING:BNBUSDT:SHORT:1796367600000": {
     "symbol": "BNBUSDT",
@@ -142,15 +143,15 @@
     "be_alerted": true,
     "tp2_alerted": true
   },
-  "BPR_POC:ANTUSDT:SHORT:1796816700000": {
-    "symbol": "ANTUSDT",
+  "BPR_POC:ENAUSDT:LONG:1796822100000": {
+    "symbol": "ENAUSDT",
     "engine": "BPR_POC",
-    "side": "SHORT",
-    "entry": 114.63,
-    "sl": 116.00145691290065,
-    "tp1": 112.57281463064902,
-    "tp2": 111.20135771774835,
-    "tp3": 109.14417234839738,
+    "side": "LONG",
+    "entry": 0.10559,
+    "sl": 0.10122506798391052,
+    "tp1": 0.11213739802413422,
+    "tp2": 0.11803005624585503,
+    "tp3": 0.12632342707642502,
     "be_alerted": false,
     "tp2_alerted": false
   }

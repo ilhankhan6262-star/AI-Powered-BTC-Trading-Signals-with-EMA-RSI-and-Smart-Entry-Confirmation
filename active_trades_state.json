@@ -118,7 +118,8 @@
     "BPR_POC:ADAUSDT:SHORT": 1796754607,
     "BPR_POC:ANTUSDT:SHORT": 1796818236,
     "BPR_POC:ENAUSDT:LONG": 1796823798,
-    "SIMPLE_PULLBACK:ZECUSDT:LONG": 1796909622
+    "SIMPLE_PULLBACK:ZECUSDT:LONG": 1796909622,
+    "SIMPLE_PULLBACK:BTCUSDT:SHORT": 1796914909
   },
   "SWING:BNBUSDT:SHORT:1796367600000": {
     "symbol": "BNBUSDT",
@@ -180,18 +181,6 @@
     "be_alerted": false,
     "tp2_alerted": false
   },
-  "BPR_POC:ADAUSDT:LONG:1796900400000": {
-    "symbol": "ADAUSDT",
-    "engine": "BPR_POC",
-    "side": "LONG",
-    "entry": 0.1297,
-    "sl": 0.12847994959543033,
-    "tp1": 0.13153007560685454,
-    "tp2": 0.13275012601142422,
-    "tp3": 0.13458020161827874,
-    "be_alerted": false,
-    "tp2_alerted": false
-  },
   "BPR_POC:ZECUSDT:LONG:1796900400000": {
     "symbol": "ZECUSDT",
     "engine": "BPR_POC",
@@ -212,6 +201,16 @@
     "sl": 782.4197802040636,
     "tp1": 813.9022637551237,
     "tp2": 825.3504395918728,
+    "be_alerted": false
+  },
+  "SIMPLE_PULLBACK:BTCUSDT:SHORT:1796913900000": {
+    "symbol": "BTCUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "SHORT",
+    "entry": 47859.7,
+    "sl": 48789.2282789162,
+    "tp1": 46744.26606530056,
+    "tp2": 46000.643442167595,
     "be_alerted": false
   }
 }

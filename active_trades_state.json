@@ -158,18 +158,6 @@
     "be_alerted": true,
     "tp2_alerted": false
   },
-  "BPR_POC:DOGEUSDT:SHORT:1796862600000": {
-    "symbol": "DOGEUSDT",
-    "engine": "BPR_POC",
-    "side": "SHORT",
-    "entry": 0.04877,
-    "sl": 0.04877,
-    "tp1": 0.0477470948622182,
-    "tp2": 0.047065158103697005,
-    "tp3": 0.04604225296591521,
-    "be_alerted": true,
-    "tp2_alerted": false
-  },
   "SIMPLE_PULLBACK:BTCUSDT:SHORT:1796913900000": {
     "symbol": "BTCUSDT",
     "engine": "SIMPLE_PULLBACK",

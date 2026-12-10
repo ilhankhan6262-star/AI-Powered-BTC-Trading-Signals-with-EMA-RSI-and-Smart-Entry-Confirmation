@@ -160,11 +160,11 @@
     "engine": "BPR_POC",
     "side": "SHORT",
     "entry": 61.602,
-    "sl": 62.49119693710257,
+    "sl": 61.602,
     "tp1": 60.26820459434613,
     "tp2": 59.37900765724356,
     "tp3": 58.045212251589696,
-    "be_alerted": false,
+    "be_alerted": true,
     "tp2_alerted": false
   },
   "BPR_POC:DOGEUSDT:SHORT:1796862600000": {

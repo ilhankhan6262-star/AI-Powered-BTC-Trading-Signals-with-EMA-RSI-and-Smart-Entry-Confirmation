@@ -160,16 +160,6 @@
     "be_alerted": true,
     "tp2_alerted": false
   },
-  "SIMPLE_PULLBACK:BTCUSDT:SHORT:1796913900000": {
-    "symbol": "BTCUSDT",
-    "engine": "SIMPLE_PULLBACK",
-    "side": "SHORT",
-    "entry": 47859.7,
-    "sl": 47859.7,
-    "tp1": 46744.26606530056,
-    "tp2": 46000.643442167595,
-    "be_alerted": true
-  },
   "SIMPLE_PULLBACK:ADAUSDT:SHORT:1796990400000": {
     "symbol": "ADAUSDT",
     "engine": "SIMPLE_PULLBACK",

@@ -13,12 +13,12 @@ import numpy as np
 
 
 # ============================================================
-# SIMPLE TREND PULLBACK BOT v8.0
+# SIMPLE TREND PULLBACK BOT v8.1
 # Clean, Low-Complexity Strategy on 15M Candle Close:
 # 1. Trend Filter: EMA(50) vs EMA(200)
-# 2. Pullback Zone: Touch/dip near EMA(21) with healthy RSI(14)
+# 2. Pullback Zone: Touch/dip near EMA(21) with healthy RSI(14) + anti-chase guard
 # 3. Confirmation: Strong trend-aligned 15M candle close + volume
-# 4. Risk Management: ATR-based SL (1.6x ATR), TP1 (1.2R), TP2 (2.0R)
+# 4. Risk Management: ATR-based SL (1.2x ATR), TP1 (1.2R), TP2 (2.0R)
 # + Separate Observation-Only ASTRO_WATCH Alert (7D + 15D Rough Estimate)
 # Bitget USDT-M Futures | ALERT ONLY
 # ============================================================
@@ -64,11 +64,12 @@ RETRIES = 4
 # ============================================================
 
 PULLBACK_TOLERANCE_ATR = float(os.getenv("PULLBACK_TOLERANCE_ATR", "0.30"))
+MAX_CHASE_ATR = float(os.getenv("MAX_CHASE_ATR", "0.80"))
 MIN_BODY_RATIO = float(os.getenv("MIN_BODY_RATIO", "0.45"))
-MIN_VOLUME_RATIO = float(os.getenv("MIN_VOLUME_RATIO", "0.90"))
+MIN_VOLUME_RATIO = float(os.getenv("MIN_VOLUME_RATIO", "1.00"))
 MAX_FUNDING_ABS = float(os.getenv("MAX_FUNDING_ABS", "0.0010"))
 
-SL_ATR_MULT = float(os.getenv("SL_ATR_MULT", "1.60"))
+SL_ATR_MULT = float(os.getenv("SL_ATR_MULT", "1.20"))
 MIN_SL_PCT = float(os.getenv("MIN_SL_PCT", "0.0030"))
 GOLD_MIN_SL_PCT = float(os.getenv("GOLD_MIN_SL_PCT", "0.0015"))
 RR_TP1 = float(os.getenv("RR_TP1", "1.2"))
@@ -127,7 +128,7 @@ logging.basicConfig(
 log = logging.getLogger("simple-pullback-bot")
 
 SESSION = requests.Session()
-SESSION.headers.update({"User-Agent": "SimplePullbackBot/8.0"})
+SESSION.headers.update({"User-Agent": "SimplePullbackBot/8.1"})
 
 API_LOCK = threading.Lock()
 LAST_API_CALL = 0.0
@@ -335,6 +336,7 @@ def analyze_symbol_simple_pullback(symbol, d15, funding_rate):
     """
     reasons = {
         "no_trend_or_pullback": 0,
+        "chasing_entry_skip": 0,
         "weak_candle_or_volume": 0,
         "extreme_funding_skip": 0,
     }
@@ -383,6 +385,14 @@ def analyze_symbol_simple_pullback(symbol, d15, funding_rate):
         reasons["no_trend_or_pullback"] += 1
         return [], reasons
 
+    # Anti-chase guard: avoid late entries too far away from EMA21
+    if side == "LONG" and entry > ema21 + MAX_CHASE_ATR * atr:
+        reasons["chasing_entry_skip"] += 1
+        return [], reasons
+    if side == "SHORT" and entry < ema21 - MAX_CHASE_ATR * atr:
+        reasons["chasing_entry_skip"] += 1
+        return [], reasons
+
     if side == "LONG" and funding_rate > MAX_FUNDING_ABS:
         reasons["extreme_funding_skip"] += 1
         return [], reasons
@@ -398,14 +408,14 @@ def analyze_symbol_simple_pullback(symbol, d15, funding_rate):
     risk = max(SL_ATR_MULT * atr, entry * min_pct)
 
     if side == "LONG":
-        sl = min(entry - risk, recent_low - 0.35 * atr)
+        sl = min(entry - risk, recent_low - 0.25 * atr)
         risk = max(entry - sl, entry * min_pct)
         sl = entry - risk
         tp1 = entry + RR_TP1 * risk
         tp2 = entry + RR_TP2 * risk
         trend_label = "Uptrend (EMA50 > EMA200)"
     else:
-        sl = max(entry + risk, recent_high + 0.35 * atr)
+        sl = max(entry + risk, recent_high + 0.25 * atr)
         risk = max(sl - entry, entry * min_pct)
         sl = entry + risk
         tp1 = entry - RR_TP1 * risk
@@ -756,7 +766,7 @@ def is_in_direction_cooldown(cooldowns, symbol, side, now_ts):
 
 
 def main():
-    log.info("Running Simple Trend Pullback Bot v8.0 (15M Close)")
+    log.info("Running Simple Trend Pullback Bot v8.1 (15M Close)")
     if not TOKEN or not CHAT_ID:
         log.warning("Telegram credentials not set (TOKEN=%s, CHAT_ID=%s)", bool(TOKEN), bool(CHAT_ID))
 

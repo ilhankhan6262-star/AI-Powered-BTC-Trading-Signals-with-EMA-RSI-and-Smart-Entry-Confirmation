@@ -163,10 +163,10 @@
     "engine": "SIMPLE_PULLBACK",
     "side": "SHORT",
     "entry": 47859.7,
-    "sl": 48789.2282789162,
+    "sl": 47859.7,
     "tp1": 46744.26606530056,
     "tp2": 46000.643442167595,
-    "be_alerted": false
+    "be_alerted": true
   },
   "SIMPLE_PULLBACK:ADAUSDT:SHORT:1796924700000": {
     "symbol": "ADAUSDT",

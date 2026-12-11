@@ -168,15 +168,5 @@
     "tp1": 46744.26606530056,
     "tp2": 46000.643442167595,
     "be_alerted": true
-  },
-  "SIMPLE_PULLBACK:ANTUSDT:SHORT:1796976000000": {
-    "symbol": "ANTUSDT",
-    "engine": "SIMPLE_PULLBACK",
-    "side": "SHORT",
-    "entry": 114.58,
-    "sl": 114.58,
-    "tp1": 113.58288445918524,
-    "tp2": 112.91814076530873,
-    "be_alerted": true
   }
 }

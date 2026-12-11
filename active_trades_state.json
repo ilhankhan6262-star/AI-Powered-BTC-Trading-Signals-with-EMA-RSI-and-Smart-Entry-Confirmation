@@ -159,15 +159,5 @@
     "tp3": 42201.794230923464,
     "be_alerted": true,
     "tp2_alerted": false
-  },
-  "SIMPLE_PULLBACK:ADAUSDT:SHORT:1796990400000": {
-    "symbol": "ADAUSDT",
-    "engine": "SIMPLE_PULLBACK",
-    "side": "SHORT",
-    "entry": 0.1252,
-    "sl": 0.12582132584226607,
-    "tp1": 0.12445440898928073,
-    "tp2": 0.12395734831546787,
-    "be_alerted": false
   }
 }

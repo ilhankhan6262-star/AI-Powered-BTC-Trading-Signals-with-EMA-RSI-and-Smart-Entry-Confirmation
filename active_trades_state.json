@@ -170,16 +170,6 @@
     "tp2": 46000.643442167595,
     "be_alerted": true
   },
-  "SIMPLE_PULLBACK:DOGEUSDT:SHORT:1796990400000": {
-    "symbol": "DOGEUSDT",
-    "engine": "SIMPLE_PULLBACK",
-    "side": "SHORT",
-    "entry": 0.04721,
-    "sl": 0.04743730779184945,
-    "tp1": 0.04693723064978066,
-    "tp2": 0.0467553844163011,
-    "be_alerted": false
-  },
   "SIMPLE_PULLBACK:ADAUSDT:SHORT:1796990400000": {
     "symbol": "ADAUSDT",
     "engine": "SIMPLE_PULLBACK",

@@ -2,7 +2,7 @@ name: Top 10 SMC Futures Scanner
 
 on:
   schedule:
-    - cron: '*/5 * * * *'
+    - cron: '*/15 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -29,7 +29,7 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Run Top 20 SMC Futures Bot
+      - name: Run Simple Trend Pullback Bot
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           CHAT_ID: ${{ secrets.CHAT_ID }}
@@ -37,13 +37,13 @@ jobs:
 
       - name: Save alert de-duplication state
         run: |
-          for f in bot_state.json momentum_bot_state.json active_trades_state.json; do
+          for f in bot_state.json momentum_bot_state.json active_trades_state.json trade_history.json; do
             [ -f "$f" ] || echo "{}" > "$f"
           done
-          if [[ -n "$(git status --porcelain -- bot_state.json momentum_bot_state.json active_trades_state.json)" ]]; then
+          if [[ -n "$(git status --porcelain -- bot_state.json momentum_bot_state.json active_trades_state.json trade_history.json)" ]]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add bot_state.json momentum_bot_state.json active_trades_state.json
+            git add bot_state.json momentum_bot_state.json active_trades_state.json trade_history.json
             git commit -m "Update bot state"
             git pull --rebase
             git push

@@ -13,12 +13,15 @@ import numpy as np
 
 
 # ============================================================
-# SIMPLE TREND PULLBACK BOT v8.1
-# Clean, Low-Complexity Strategy on 15M Candle Close:
-# 1. Trend Filter: EMA(50) vs EMA(200)
-# 2. Pullback Zone: Touch/dip near EMA(21) with healthy RSI(14) + anti-chase guard
-# 3. Confirmation: Strong trend-aligned 15M candle close + volume
-# 4. Risk Management: ATR-based SL (1.2x ATR), TP1 (1.2R), TP2 (2.0R)
+# SIMPLE TREND PULLBACK BOT v8.2 (UPGRADED FILTERS & BALANCED SL)
+# Clean, High-Precision Strategy on 15M Candle Close:
+# 1. Trend + Slope Filter: EMA(50) vs EMA(200) + EMA(50) active slope
+# 2. Pullback Zone: Clean touch near EMA(21) + healthy RSI(14) + tight anti-chase guard
+# 3. Confirmation: Strong close quality + volume >= 1.30x + 24h overextension filter
+# 4. Balanced SL & Resistance Guard:
+#    - Structural SL with ATR breathing room (prevents wick stop-outs)
+#    - Hard MAX_SL_PCT cap (3.2%) to avoid oversized risk
+#    - TP1 resistance/swing-high clearance check
 # + Separate Observation-Only ASTRO_WATCH Alert (7D + 15D Rough Estimate)
 # Bitget USDT-M Futures | ALERT ONLY
 # ============================================================
@@ -60,20 +63,28 @@ RETRIES = 4
 
 
 # ============================================================
-# SIMPLE STRATEGY PARAMETERS (15M CLOSE)
+# UPGRADED STRATEGY PARAMETERS (15M CLOSE)
 # ============================================================
 
-PULLBACK_TOLERANCE_ATR = float(os.getenv("PULLBACK_TOLERANCE_ATR", "0.30"))
-MAX_CHASE_ATR = float(os.getenv("MAX_CHASE_ATR", "0.80"))
-MIN_BODY_RATIO = float(os.getenv("MIN_BODY_RATIO", "0.45"))
-MIN_VOLUME_RATIO = float(os.getenv("MIN_VOLUME_RATIO", "1.00"))
+PULLBACK_TOLERANCE_ATR = float(os.getenv("PULLBACK_TOLERANCE_ATR", "0.28"))
+MAX_CHASE_ATR = float(os.getenv("MAX_CHASE_ATR", "0.50"))
+MIN_BODY_RATIO = float(os.getenv("MIN_BODY_RATIO", "0.48"))
+MIN_VOLUME_RATIO = float(os.getenv("MIN_VOLUME_RATIO", "1.30"))
 MAX_FUNDING_ABS = float(os.getenv("MAX_FUNDING_ABS", "0.0010"))
 
-SL_ATR_MULT = float(os.getenv("SL_ATR_MULT", "1.20"))
-MIN_SL_PCT = float(os.getenv("MIN_SL_PCT", "0.0030"))
-GOLD_MIN_SL_PCT = float(os.getenv("GOLD_MIN_SL_PCT", "0.0015"))
+# Overextended 24h move filter (e.g. skip LONG if coin already pumped > +32% in 24h)
+MAX_24H_CHANGE_PCT = float(os.getenv("MAX_24H_CHANGE_PCT", "32.0"))
+
+# Balanced SL: enough breathing room against wicks, but capped at MAX_SL_PCT
+SL_ATR_MULT = float(os.getenv("SL_ATR_MULT", "1.45"))
+SWING_SL_BUFFER_ATR = float(os.getenv("SWING_SL_BUFFER_ATR", "0.40"))
+MIN_SL_PCT = float(os.getenv("MIN_SL_PCT", "0.0040"))
+GOLD_MIN_SL_PCT = float(os.getenv("GOLD_MIN_SL_PCT", "0.0020"))
+MAX_SL_PCT = float(os.getenv("MAX_SL_PCT", "0.0320"))
+
 RR_TP1 = float(os.getenv("RR_TP1", "1.2"))
 RR_TP2 = float(os.getenv("RR_TP2", "2.0"))
+SWING_LOOKBACK = int(os.getenv("SWING_LOOKBACK", "24"))
 
 
 # ============================================================
@@ -128,7 +139,7 @@ logging.basicConfig(
 log = logging.getLogger("simple-pullback-bot")
 
 SESSION = requests.Session()
-SESSION.headers.update({"User-Agent": "SimplePullbackBot/8.1"})
+SESSION.headers.update({"User-Agent": "SimplePullbackBot/8.2"})
 
 API_LOCK = threading.Lock()
 LAST_API_CALL = 0.0
@@ -178,13 +189,34 @@ def api_get(path, params=None):
 
 
 # ============================================================
-# CONTRACTS, TICKERS & FUNDING RATE FETCHER
+# CONTRACTS, TICKERS, 24H CHANGE & FUNDING RATE FETCHER
 # ============================================================
 
 def get_contracts_tickers():
     contracts = api_get("/api/v2/mix/market/contracts", {"productType": PRODUCT_TYPE})
     tickers = api_get("/api/v2/mix/market/tickers", {"productType": PRODUCT_TYPE})
     return contracts, tickers
+
+
+def get_24h_change_map(tickers):
+    change_map = {}
+    if not isinstance(tickers, list):
+        return change_map
+    for item in tickers:
+        sym = str(item.get("symbol", "")).upper()
+        if not sym:
+            continue
+        raw_chg = item.get("change24h")
+        if raw_chg is None or raw_chg == "":
+            raw_chg = item.get("chgUtc")
+        if raw_chg is not None and raw_chg != "":
+            try:
+                val = float(raw_chg)
+                # Bitget returns change24h as decimal (e.g. 0.5431 for +54.31%) or percent
+                change_map[sym] = val * 100.0 if abs(val) < 5.0 else val
+            except (TypeError, ValueError):
+                continue
+    return change_map
 
 
 def get_funding_rates(tickers=None, symbols=None):
@@ -276,7 +308,7 @@ def select_symbols(contracts=None, tickers=None):
 
 
 # ============================================================
-# INDICATORS & SIMPLE TREND PULLBACK ENGINE (15M CLOSE)
+# INDICATORS & UPGRADED TREND PULLBACK ENGINE (15M CLOSE)
 # ============================================================
 
 def add_indicators(df):
@@ -301,7 +333,11 @@ def add_indicators(df):
 
     avg_vol = df.volume.rolling(20, min_periods=10).mean()
     df["volume_ratio"] = (df.volume / avg_vol.replace(0, np.nan)).fillna(0)
-    df["body_ratio"] = ((df.close - df.open).abs() / (df.high - df.low).replace(0, np.nan)).fillna(0)
+
+    candle_range = (df.high - df.low).replace(0, np.nan)
+    df["body_ratio"] = ((df.close - df.open).abs() / candle_range).fillna(0)
+    # Close Location Value (0 = closed at low, 1 = closed at high)
+    df["clv"] = ((df.close - df.low) / candle_range).fillna(0.5)
     return df
 
 
@@ -330,15 +366,20 @@ def fetch_candles(symbol, granularity, limit=CANDLE_LIMIT):
     return add_indicators(df.reset_index(drop=True))
 
 
-def analyze_symbol_simple_pullback(symbol, d15, funding_rate):
+def analyze_symbol_simple_pullback(symbol, d15, funding_rate, change_24h_pct=0.0):
     """
-    Simple, clean trend-following pullback strategy on 15M candle close.
+    Upgraded trend-following pullback strategy on 15M candle close:
+    - Filters weak volume (<1.30x), late chased entries, flat EMA50,
+      overextended 24h pumps/dumps, oversized SL (>3.2%), and blocked TP1 resistance.
     """
     reasons = {
         "no_trend_or_pullback": 0,
         "chasing_entry_skip": 0,
         "weak_candle_or_volume": 0,
         "extreme_funding_skip": 0,
+        "overextended_24h_skip": 0,
+        "sl_too_wide_skip": 0,
+        "resistance_blocked_tp1": 0,
     }
 
     c15 = d15.iloc[-1]
@@ -349,35 +390,41 @@ def analyze_symbol_simple_pullback(symbol, d15, funding_rate):
     atr = max(float(c15.atr), entry * 0.001)
     ema21 = float(c15.ema21)
     ema50 = float(c15.ema50)
+    ema50_prev = float(d15.iloc[-4].ema50)
     ema200 = float(c15.ema200)
     rsi = float(c15.rsi)
     vol_ratio = float(c15.volume_ratio)
     body_ratio = float(c15.body_ratio)
+    clv = float(c15.clv)
 
     recent_low = min(float(c15.low), float(prev1.low), float(prev2.low))
     recent_high = max(float(c15.high), float(prev1.high), float(prev2.high))
 
     side = None
 
-    # Uptrend pullback -> Bullish 15M candle close
+    # Uptrend pullback -> Bullish 15M candle close + rising EMA50 + strong upper close
     if (
         ema50 > ema200
+        and ema50 > ema50_prev
         and entry > ema50
         and recent_low <= ema21 + PULLBACK_TOLERANCE_ATR * atr
-        and entry >= ema21 - 0.15 * atr
+        and entry >= ema21 - 0.10 * atr
         and float(c15.close) > float(c15.open)
-        and 36.0 <= rsi <= 62.0
+        and clv >= 0.62
+        and 40.0 <= rsi <= 61.0
     ):
         side = "LONG"
 
-    # Downtrend pullback -> Bearish 15M candle close
+    # Downtrend pullback -> Bearish 15M candle close + falling EMA50 + strong lower close
     elif (
         ema50 < ema200
+        and ema50 < ema50_prev
         and entry < ema50
         and recent_high >= ema21 - PULLBACK_TOLERANCE_ATR * atr
-        and entry <= ema21 + 0.15 * atr
+        and entry <= ema21 + 0.10 * atr
         and float(c15.close) < float(c15.open)
-        and 38.0 <= rsi <= 64.0
+        and clv <= 0.38
+        and 39.0 <= rsi <= 60.0
     ):
         side = "SHORT"
 
@@ -385,7 +432,15 @@ def analyze_symbol_simple_pullback(symbol, d15, funding_rate):
         reasons["no_trend_or_pullback"] += 1
         return [], reasons
 
-    # Anti-chase guard: avoid late entries too far away from EMA21
+    # 1. Overextended 24h pump/dump filter (prevents buying +54% exhausted pumps like OUSDT)
+    if side == "LONG" and change_24h_pct > MAX_24H_CHANGE_PCT:
+        reasons["overextended_24h_skip"] += 1
+        return [], reasons
+    if side == "SHORT" and change_24h_pct < -MAX_24H_CHANGE_PCT:
+        reasons["overextended_24h_skip"] += 1
+        return [], reasons
+
+    # 2. Tighter anti-chase guard: avoid late entries far above/below EMA21
     if side == "LONG" and entry > ema21 + MAX_CHASE_ATR * atr:
         reasons["chasing_entry_skip"] += 1
         return [], reasons
@@ -393,6 +448,7 @@ def analyze_symbol_simple_pullback(symbol, d15, funding_rate):
         reasons["chasing_entry_skip"] += 1
         return [], reasons
 
+    # 3. Funding rate filter
     if side == "LONG" and funding_rate > MAX_FUNDING_ABS:
         reasons["extreme_funding_skip"] += 1
         return [], reasons
@@ -400,27 +456,54 @@ def analyze_symbol_simple_pullback(symbol, d15, funding_rate):
         reasons["extreme_funding_skip"] += 1
         return [], reasons
 
+    # 4. Candle body & volume confirmation filter (blocks weak x1.14 volume bounces)
     if body_ratio < MIN_BODY_RATIO or vol_ratio < MIN_VOLUME_RATIO:
         reasons["weak_candle_or_volume"] += 1
         return [], reasons
 
+    # 5. Balanced structural SL: breathing room below swing/EMA21, capped at MAX_SL_PCT
     min_pct = GOLD_MIN_SL_PCT if symbol == GOLD else MIN_SL_PCT
-    risk = max(SL_ATR_MULT * atr, entry * min_pct)
+    base_risk = max(SL_ATR_MULT * atr, entry * min_pct)
+    swing_window = d15.iloc[-SWING_LOOKBACK:]
 
     if side == "LONG":
-        sl = min(entry - risk, recent_low - 0.25 * atr)
+        structural_stop = min(recent_low, ema21) - SWING_SL_BUFFER_ATR * atr
+        sl = min(entry - base_risk, structural_stop)
         risk = max(entry - sl, entry * min_pct)
+        if (risk / entry) > MAX_SL_PCT:
+            reasons["sl_too_wide_skip"] += 1
+            return [], reasons
         sl = entry - risk
         tp1 = entry + RR_TP1 * risk
         tp2 = entry + RR_TP2 * risk
+
+        # Resistance check: ensure TP1 isn't blocked beyond recent swing high
+        nearest_resistance = float(swing_window.high.max())
+        if nearest_resistance > entry and tp1 > nearest_resistance * 1.003:
+            reasons["resistance_blocked_tp1"] += 1
+            return [], reasons
+
         trend_label = "Uptrend (EMA50 > EMA200)"
     else:
-        sl = max(entry + risk, recent_high + 0.25 * atr)
+        structural_stop = max(recent_high, ema21) + SWING_SL_BUFFER_ATR * atr
+        sl = max(entry + base_risk, structural_stop)
         risk = max(sl - entry, entry * min_pct)
+        if (risk / entry) > MAX_SL_PCT:
+            reasons["sl_too_wide_skip"] += 1
+            return [], reasons
         sl = entry + risk
         tp1 = entry - RR_TP1 * risk
         tp2 = entry - RR_TP2 * risk
+
+        # Support check: ensure TP1 isn't blocked beyond recent swing low
+        nearest_support = float(swing_window.low.min())
+        if nearest_support < entry and tp1 < nearest_support * 0.997:
+            reasons["resistance_blocked_tp1"] += 1
+            return [], reasons
+
         trend_label = "Downtrend (EMA50 < EMA200)"
+
+    sl_pct = (risk / entry) * 100.0
 
     signal = {
         "engine": "SIMPLE_PULLBACK",
@@ -429,6 +512,7 @@ def analyze_symbol_simple_pullback(symbol, d15, funding_rate):
         "score": 10,
         "entry": entry,
         "sl": sl,
+        "sl_pct": sl_pct,
         "tp1": tp1,
         "tp2": tp2,
         "tp3": tp2,
@@ -436,6 +520,7 @@ def analyze_symbol_simple_pullback(symbol, d15, funding_rate):
         "rsi15": rsi,
         "volume_ratio15": vol_ratio,
         "ema21": ema21,
+        "change_24h": change_24h_pct,
         "trend_label": trend_label,
         "confirmation": f"15M Close Pullback to EMA21 ({fmt(ema21)}) in {trend_label}",
         "funding_rate": funding_rate,
@@ -698,11 +783,11 @@ def build_signal_message(signal):
         f"Trend: {signal['trend_label']}\n"
         f"EMA21 Pullback Level: {fmt(signal['ema21'])}\n\n"
         f"Entry (15M Close): {fmt(signal['entry'])}\n"
-        f"Stop Loss: {fmt(signal['sl'])}\n"
+        f"Stop Loss: {fmt(signal['sl'])} ({signal['sl_pct']:.2f}%)\n"
         f"TP1 (1.2R): {fmt(signal['tp1'])}\n"
         f"TP2 (2.0R): {fmt(signal['tp2'])}\n\n"
         f"Volume Ratio (15M): x{signal['volume_ratio15']:.2f} | RSI (14): {signal['rsi15']:.1f}\n"
-        f"Funding Rate: {signal['funding_rate']*100:.4f}%\n"
+        f"24h Change: {signal['change_24h']:+.2f}% | Funding: {signal['funding_rate']*100:.4f}%\n"
         f"Setup: {signal['confirmation']}\n\n"
         f"Risk Note: TP1 par partial profit + break-even SL aur position size strictly manage karein."
     )
@@ -725,11 +810,12 @@ def send_telegram(message):
         return False
 
 
-def process_symbol(symbol, funding_map):
+def process_symbol(symbol, funding_map, change_map):
     try:
         d15 = fetch_candles(symbol, "15m")
         fr = funding_map.get(symbol, 0.0)
-        signals, reasons = analyze_symbol_simple_pullback(symbol, d15, fr)
+        chg_24h = change_map.get(symbol, 0.0)
+        signals, reasons = analyze_symbol_simple_pullback(symbol, d15, fr, chg_24h)
         c15 = d15.iloc[-1]
         price_info = {
             "high": float(c15.high),
@@ -766,7 +852,7 @@ def is_in_direction_cooldown(cooldowns, symbol, side, now_ts):
 
 
 def main():
-    log.info("Running Simple Trend Pullback Bot v8.1 (15M Close)")
+    log.info("Running Simple Trend Pullback Bot v8.2 (15M Close)")
     if not TOKEN or not CHAT_ID:
         log.warning("Telegram credentials not set (TOKEN=%s, CHAT_ID=%s)", bool(TOKEN), bool(CHAT_ID))
 
@@ -774,6 +860,7 @@ def main():
         contracts, tickers = get_contracts_tickers()
         symbols = select_symbols(contracts=contracts, tickers=tickers)
         funding_map = get_funding_rates(tickers=tickers, symbols=symbols)
+        change_map = get_24h_change_map(tickers=tickers)
         log.info("Scanning %d symbols: %s", len(symbols), ", ".join(symbols))
     except Exception as exc:
         log.error("Initialization failed: %s", exc)
@@ -792,7 +879,7 @@ def main():
     latest_price_map = {}
 
     with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
-        futures = {pool.submit(process_symbol, s, funding_map): s for s in symbols}
+        futures = {pool.submit(process_symbol, s, funding_map, change_map): s for s in symbols}
         for f in as_completed(futures):
             symbol, sigs, reasons, price_info = f.result()
             latest_price_map[symbol] = price_info
@@ -845,11 +932,11 @@ def main():
             active_trades["_direction_cooldowns"] = dir_cooldowns
             save_state(active_trades, ACTIVE_TRADES_FILE)
             log.info(
-                "SIMPLE_PULLBACK Signal dispatched -> %s %s | Entry=%s SL=%s TP1=%s TP2=%s RSI=%.1f Vol=x%.2f",
+                "SIMPLE_PULLBACK Signal dispatched -> %s %s | Entry=%s SL=%s (%.2f%%) TP1=%s TP2=%s RSI=%.1f Vol=x%.2f 24h=%+.2f%%",
                 sym, side,
-                fmt(signal["entry"]), fmt(signal["sl"]),
+                fmt(signal["entry"]), fmt(signal["sl"]), signal["sl_pct"],
                 fmt(signal["tp1"]), fmt(signal["tp2"]),
-                signal["rsi15"], signal["volume_ratio15"],
+                signal["rsi15"], signal["volume_ratio15"], signal["change_24h"],
             )
         elif cooldown_changed:
             active_trades["_direction_cooldowns"] = dir_cooldowns

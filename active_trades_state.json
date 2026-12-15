@@ -151,15 +151,5 @@
     "tp3": 0.008076288870003917,
     "be_alerted": true,
     "tp2_alerted": true
-  },
-  "SIMPLE_PULLBACK:ANTUSDT:LONG:1797322500000": {
-    "symbol": "ANTUSDT",
-    "engine": "SIMPLE_PULLBACK",
-    "side": "LONG",
-    "entry": 126.68,
-    "sl": 125.87370060482007,
-    "tp1": 127.64755927421592,
-    "tp2": 128.29259879035988,
-    "be_alerted": false
   }
 }

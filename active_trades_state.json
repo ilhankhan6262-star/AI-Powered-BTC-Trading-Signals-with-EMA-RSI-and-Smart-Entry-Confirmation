@@ -47,7 +47,8 @@
     "side": "LONG",
     "entry": 0.799,
     "tp1": 0.84595203301438,
-    "be_alerted": false
+    "be_alerted": true,
+    "sl": 0.799
   },
   "XRPUSDT": {
     "side": "SHORT",
@@ -150,17 +151,5 @@
     "tp3": 0.008076288870003917,
     "be_alerted": true,
     "tp2_alerted": true
-  },
-  "BPR_POC:BTCUSDT:SHORT:1796842800000": {
-    "symbol": "BTCUSDT",
-    "engine": "BPR_POC",
-    "side": "SHORT",
-    "entry": 49632.6,
-    "sl": 49632.6,
-    "tp1": 47286.02975713373,
-    "tp2": 45174.11653855408,
-    "tp3": 42201.794230923464,
-    "be_alerted": true,
-    "tp2_alerted": false
   }
 }

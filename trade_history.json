@@ -34,5 +34,23 @@
     "entry": 723.03,
     "exit": 730.5673125282729,
     "outcome": "SL"
+  },
+  {
+    "ts": 1797307138,
+    "symbol": "BTCUSDT",
+    "engine": "BPR_POC",
+    "side": "SHORT",
+    "entry": 49632.6,
+    "exit": 45174.11653855408,
+    "outcome": "TP2"
+  },
+  {
+    "ts": 1797307143,
+    "symbol": null,
+    "engine": "SIMPLE_PULLBACK",
+    "side": "LONG",
+    "entry": 0.799,
+    "exit": 0.84595203301438,
+    "outcome": "TP1"
   }
 ]

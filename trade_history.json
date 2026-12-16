@@ -169,5 +169,59 @@
     "entry": 1396.5,
     "exit": 1378.7619569478936,
     "outcome": "TP1"
+  },
+  {
+    "ts": 1797413443,
+    "symbol": "XAUUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "SHORT",
+    "entry": 3689.27,
+    "exit": 3665.057248894856,
+    "outcome": "TP2"
+  },
+  {
+    "ts": 1797413444,
+    "symbol": "BTCUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "SHORT",
+    "entry": 44735.1,
+    "exit": 43898.97178251416,
+    "outcome": "TP2"
+  },
+  {
+    "ts": 1797413444,
+    "symbol": "ETHUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "SHORT",
+    "entry": 1396.5,
+    "exit": 1366.9365949131561,
+    "outcome": "TP2"
+  },
+  {
+    "ts": 1797413445,
+    "symbol": "SOLUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "SHORT",
+    "entry": 55.459,
+    "exit": 54.9379683082515,
+    "outcome": "TP1"
+  },
+  {
+    "ts": 1797413448,
+    "symbol": "FRAXUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "LONG",
+    "entry": 0.29673,
+    "exit": 0.29673,
+    "outcome": "SL"
+  },
+  {
+    "ts": 1797413448,
+    "symbol": "HYPEUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "LONG",
+    "entry": 63.276,
+    "exit": 63.276,
+    "outcome": "SL"
   }
 ]

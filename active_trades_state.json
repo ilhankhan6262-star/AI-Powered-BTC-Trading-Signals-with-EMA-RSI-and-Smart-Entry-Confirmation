@@ -158,16 +158,6 @@
     "be_alerted": true,
     "tp2_alerted": true
   },
-  "SIMPLE_PULLBACK:XAUUSDT:SHORT:1797399000000": {
-    "symbol": "XAUUSDT",
-    "engine": "SIMPLE_PULLBACK",
-    "side": "SHORT",
-    "entry": 3689.27,
-    "sl": 3689.27,
-    "tp1": 3674.742349336914,
-    "tp2": 3665.057248894856,
-    "be_alerted": true
-  },
   "SIMPLE_PULLBACK:FRAXUSDT:LONG:1797399000000": {
     "symbol": "FRAXUSDT",
     "engine": "SIMPLE_PULLBACK",
@@ -178,54 +168,14 @@
     "tp2": 0.34714410017524133,
     "be_alerted": true
   },
-  "SIMPLE_PULLBACK:BTCUSDT:SHORT:1797399900000": {
-    "symbol": "BTCUSDT",
-    "engine": "SIMPLE_PULLBACK",
-    "side": "SHORT",
-    "entry": 44735.1,
-    "sl": 44735.1,
-    "tp1": 44233.4230695085,
-    "tp2": 43898.97178251416,
-    "be_alerted": true
-  },
-  "SIMPLE_PULLBACK:ETHUSDT:SHORT:1797401700000": {
-    "symbol": "ETHUSDT",
-    "engine": "SIMPLE_PULLBACK",
-    "side": "SHORT",
-    "entry": 1396.5,
-    "sl": 1396.5,
-    "tp1": 1378.7619569478936,
-    "tp2": 1366.9365949131561,
-    "be_alerted": true
-  },
-  "SIMPLE_PULLBACK:FRAXUSDT:LONG:1797404400000": {
-    "symbol": "FRAXUSDT",
-    "engine": "SIMPLE_PULLBACK",
-    "side": "LONG",
-    "entry": 0.29673,
-    "sl": 0.29673,
-    "tp1": 0.32456724525200437,
-    "tp2": 0.3431254087533406,
-    "be_alerted": true
-  },
-  "SIMPLE_PULLBACK:HYPEUSDT:LONG:1797405300000": {
-    "symbol": "HYPEUSDT",
-    "engine": "SIMPLE_PULLBACK",
-    "side": "LONG",
-    "entry": 63.276,
-    "sl": 63.276,
-    "tp1": 64.25690064887027,
-    "tp2": 64.91083441478378,
-    "be_alerted": true
-  },
   "SIMPLE_PULLBACK:SOLUSDT:SHORT:1797410700000": {
     "symbol": "SOLUSDT",
     "engine": "SIMPLE_PULLBACK",
     "side": "SHORT",
     "entry": 55.459,
-    "sl": 55.89319307645709,
+    "sl": 55.459,
     "tp1": 54.9379683082515,
     "tp2": 54.590613847085834,
-    "be_alerted": false
+    "be_alerted": true
   }
 }

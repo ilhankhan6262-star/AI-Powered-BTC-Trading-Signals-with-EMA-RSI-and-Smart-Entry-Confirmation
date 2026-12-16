@@ -160,5 +160,14 @@
     "entry": 3686.41,
     "exit": 3669.3863978446843,
     "outcome": "TP2"
+  },
+  {
+    "ts": 1797411649,
+    "symbol": "ETHUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "SHORT",
+    "entry": 1396.5,
+    "exit": 1378.7619569478936,
+    "outcome": "TP1"
   }
 ]

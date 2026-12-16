@@ -158,24 +158,14 @@
     "be_alerted": true,
     "tp2_alerted": true
   },
-  "SIMPLE_PULLBACK:ETHUSDT:SHORT:1797420600000": {
-    "symbol": "ETHUSDT",
-    "engine": "SIMPLE_PULLBACK",
-    "side": "SHORT",
-    "entry": 1374.73,
-    "sl": 1384.2577205262414,
-    "tp1": 1363.2967353685103,
-    "tp2": 1355.6745589475172,
-    "be_alerted": false
-  },
   "SIMPLE_PULLBACK:ZECUSDT:SHORT:1797426000000": {
     "symbol": "ZECUSDT",
     "engine": "SIMPLE_PULLBACK",
     "side": "SHORT",
     "entry": 616.23,
-    "sl": 624.8770023542296,
+    "sl": 616.23,
     "tp1": 605.8535971749245,
     "tp2": 598.9359952915408,
-    "be_alerted": false
+    "be_alerted": true
   }
 }

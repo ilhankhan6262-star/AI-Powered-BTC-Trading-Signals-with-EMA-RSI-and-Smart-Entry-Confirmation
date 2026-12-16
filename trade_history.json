@@ -259,5 +259,23 @@
     "entry": 0.31335,
     "exit": 0.3717191195515335,
     "outcome": "TP2"
+  },
+  {
+    "ts": 1797431453,
+    "symbol": "ETHUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "SHORT",
+    "entry": 1374.73,
+    "exit": 1355.6745589475172,
+    "outcome": "TP2"
+  },
+  {
+    "ts": 1797431456,
+    "symbol": "ZECUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "SHORT",
+    "entry": 616.23,
+    "exit": 605.8535971749245,
+    "outcome": "TP1"
   }
 ]

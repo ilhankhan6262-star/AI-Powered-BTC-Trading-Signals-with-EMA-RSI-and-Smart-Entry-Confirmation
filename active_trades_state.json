@@ -157,15 +157,5 @@
     "tp3": 0.008076288870003917,
     "be_alerted": true,
     "tp2_alerted": true
-  },
-  "SIMPLE_PULLBACK:FRAXUSDT:LONG:1797414300000": {
-    "symbol": "FRAXUSDT",
-    "engine": "SIMPLE_PULLBACK",
-    "side": "LONG",
-    "entry": 0.31335,
-    "sl": 0.31335,
-    "tp1": 0.3483714717309201,
-    "tp2": 0.3717191195515335,
-    "be_alerted": true
   }
 }

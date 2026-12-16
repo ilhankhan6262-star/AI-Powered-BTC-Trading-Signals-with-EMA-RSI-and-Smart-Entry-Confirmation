@@ -250,5 +250,14 @@
     "entry": 0.31335,
     "exit": 0.3483714717309201,
     "outcome": "TP1"
+  },
+  {
+    "ts": 1797417053,
+    "symbol": "FRAXUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "LONG",
+    "entry": 0.31335,
+    "exit": 0.3717191195515335,
+    "outcome": "TP2"
   }
 ]

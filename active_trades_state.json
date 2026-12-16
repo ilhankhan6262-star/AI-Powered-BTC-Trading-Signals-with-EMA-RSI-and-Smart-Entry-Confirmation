@@ -213,10 +213,10 @@
     "engine": "SIMPLE_PULLBACK",
     "side": "LONG",
     "entry": 63.276,
-    "sl": 62.45858279260811,
+    "sl": 63.276,
     "tp1": 64.25690064887027,
     "tp2": 64.91083441478378,
-    "be_alerted": false
+    "be_alerted": true
   },
   "SIMPLE_PULLBACK:XAUUSDT:SHORT:1797406200000": {
     "symbol": "XAUUSDT",

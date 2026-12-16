@@ -223,9 +223,9 @@
     "engine": "SIMPLE_PULLBACK",
     "side": "SHORT",
     "entry": 3686.41,
-    "sl": 3694.9218010776576,
+    "sl": 3686.41,
     "tp1": 3676.1958387068107,
     "tp2": 3669.3863978446843,
-    "be_alerted": false
+    "be_alerted": true
   }
 }

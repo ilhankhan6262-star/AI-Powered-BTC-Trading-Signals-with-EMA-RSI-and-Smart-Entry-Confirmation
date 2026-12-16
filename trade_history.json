@@ -142,5 +142,23 @@
     "entry": 3686.41,
     "exit": 3676.1958387068107,
     "outcome": "TP1"
+  },
+  {
+    "ts": 1797410747,
+    "symbol": "XAUUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "SHORT",
+    "entry": 3689.27,
+    "exit": 3674.742349336914,
+    "outcome": "TP1"
+  },
+  {
+    "ts": 1797410747,
+    "symbol": "XAUUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "SHORT",
+    "entry": 3686.41,
+    "exit": 3669.3863978446843,
+    "outcome": "TP2"
   }
 ]

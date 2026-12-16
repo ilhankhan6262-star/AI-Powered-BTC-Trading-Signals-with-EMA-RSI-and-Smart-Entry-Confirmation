@@ -163,10 +163,10 @@
     "engine": "SIMPLE_PULLBACK",
     "side": "SHORT",
     "entry": 3689.27,
-    "sl": 3701.376375552572,
+    "sl": 3689.27,
     "tp1": 3674.742349336914,
     "tp2": 3665.057248894856,
-    "be_alerted": false
+    "be_alerted": true
   },
   "SIMPLE_PULLBACK:FRAXUSDT:LONG:1797399000000": {
     "symbol": "FRAXUSDT",
@@ -216,16 +216,6 @@
     "sl": 63.276,
     "tp1": 64.25690064887027,
     "tp2": 64.91083441478378,
-    "be_alerted": true
-  },
-  "SIMPLE_PULLBACK:XAUUSDT:SHORT:1797406200000": {
-    "symbol": "XAUUSDT",
-    "engine": "SIMPLE_PULLBACK",
-    "side": "SHORT",
-    "entry": 3686.41,
-    "sl": 3686.41,
-    "tp1": 3676.1958387068107,
-    "tp2": 3669.3863978446843,
     "be_alerted": true
   }
 }

@@ -157,15 +157,5 @@
     "tp3": 0.008076288870003917,
     "be_alerted": true,
     "tp2_alerted": true
-  },
-  "SIMPLE_PULLBACK:ZECUSDT:SHORT:1797426000000": {
-    "symbol": "ZECUSDT",
-    "engine": "SIMPLE_PULLBACK",
-    "side": "SHORT",
-    "entry": 616.23,
-    "sl": 616.23,
-    "tp1": 605.8535971749245,
-    "tp2": 598.9359952915408,
-    "be_alerted": true
   }
 }

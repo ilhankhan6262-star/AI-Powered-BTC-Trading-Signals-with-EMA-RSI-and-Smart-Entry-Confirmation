@@ -277,5 +277,14 @@
     "entry": 616.23,
     "exit": 605.8535971749245,
     "outcome": "TP1"
+  },
+  {
+    "ts": 1797433270,
+    "symbol": "ZECUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "SHORT",
+    "entry": 616.23,
+    "exit": 598.9359952915408,
+    "outcome": "TP2"
   }
 ]

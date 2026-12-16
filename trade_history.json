@@ -223,5 +223,32 @@
     "entry": 63.276,
     "exit": 63.276,
     "outcome": "SL"
+  },
+  {
+    "ts": 1797416139,
+    "symbol": "SOLUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "SHORT",
+    "entry": 55.459,
+    "exit": 55.459,
+    "outcome": "SL"
+  },
+  {
+    "ts": 1797416142,
+    "symbol": "FRAXUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "LONG",
+    "entry": 0.28642,
+    "exit": 0.34714410017524133,
+    "outcome": "TP2"
+  },
+  {
+    "ts": 1797416142,
+    "symbol": "FRAXUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "LONG",
+    "entry": 0.31335,
+    "exit": 0.3483714717309201,
+    "outcome": "TP1"
   }
 ]

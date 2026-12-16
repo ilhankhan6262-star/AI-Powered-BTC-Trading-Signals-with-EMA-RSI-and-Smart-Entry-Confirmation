@@ -158,34 +158,14 @@
     "be_alerted": true,
     "tp2_alerted": true
   },
-  "SIMPLE_PULLBACK:FRAXUSDT:LONG:1797399000000": {
-    "symbol": "FRAXUSDT",
-    "engine": "SIMPLE_PULLBACK",
-    "side": "LONG",
-    "entry": 0.28642,
-    "sl": 0.28642,
-    "tp1": 0.3228544601051448,
-    "tp2": 0.34714410017524133,
-    "be_alerted": true
-  },
-  "SIMPLE_PULLBACK:SOLUSDT:SHORT:1797410700000": {
-    "symbol": "SOLUSDT",
-    "engine": "SIMPLE_PULLBACK",
-    "side": "SHORT",
-    "entry": 55.459,
-    "sl": 55.459,
-    "tp1": 54.9379683082515,
-    "tp2": 54.590613847085834,
-    "be_alerted": true
-  },
   "SIMPLE_PULLBACK:FRAXUSDT:LONG:1797414300000": {
     "symbol": "FRAXUSDT",
     "engine": "SIMPLE_PULLBACK",
     "side": "LONG",
     "entry": 0.31335,
-    "sl": 0.2841654402242333,
+    "sl": 0.31335,
     "tp1": 0.3483714717309201,
     "tp2": 0.3717191195515335,
-    "be_alerted": false
+    "be_alerted": true
   }
 }

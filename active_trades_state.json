@@ -130,7 +130,7 @@
     "SIMPLE_PULLBACK:SOLUSDT:SHORT": 1797401742,
     "SIMPLE_PULLBACK:OUSDT:LONG": 1797334251,
     "SIMPLE_PULLBACK:XAUUSDT:SHORT": 1797399935,
-    "SIMPLE_PULLBACK:FRAXUSDT:LONG": 1797399935,
+    "SIMPLE_PULLBACK:FRAXUSDT:LONG": 1797405337,
     "SIMPLE_PULLBACK:ETHUSDT:SHORT": 1797402647
   },
   "SWING:BNBUSDT:SHORT:1796367600000": {
@@ -182,20 +182,20 @@
     "engine": "SIMPLE_PULLBACK",
     "side": "SHORT",
     "entry": 44735.1,
-    "sl": 45153.164108742916,
+    "sl": 44735.1,
     "tp1": 44233.4230695085,
     "tp2": 43898.97178251416,
-    "be_alerted": false
+    "be_alerted": true
   },
   "SIMPLE_PULLBACK:SOLUSDT:SHORT:1797400800000": {
     "symbol": "SOLUSDT",
     "engine": "SIMPLE_PULLBACK",
     "side": "SHORT",
     "entry": 55.622,
-    "sl": 56.12090838034866,
+    "sl": 55.622,
     "tp1": 55.02330994358161,
     "tp2": 54.62418323930268,
-    "be_alerted": false
+    "be_alerted": true
   },
   "SIMPLE_PULLBACK:ETHUSDT:SHORT:1797401700000": {
     "symbol": "ETHUSDT",
@@ -205,6 +205,16 @@
     "sl": 1411.281702543422,
     "tp1": 1378.7619569478936,
     "tp2": 1366.9365949131561,
+    "be_alerted": false
+  },
+  "SIMPLE_PULLBACK:FRAXUSDT:LONG:1797404400000": {
+    "symbol": "FRAXUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "LONG",
+    "entry": 0.29673,
+    "sl": 0.2735322956233297,
+    "tp1": 0.32456724525200437,
+    "tp2": 0.3431254087533406,
     "be_alerted": false
   }
 }

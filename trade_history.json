@@ -79,5 +79,23 @@
     "entry": 1.1367,
     "exit": 1.061539713614804,
     "outcome": "SL"
+  },
+  {
+    "ts": 1797405338,
+    "symbol": "BTCUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "SHORT",
+    "entry": 44735.1,
+    "exit": 44233.4230695085,
+    "outcome": "TP1"
+  },
+  {
+    "ts": 1797405339,
+    "symbol": "SOLUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "SHORT",
+    "entry": 55.622,
+    "exit": 55.02330994358161,
+    "outcome": "TP1"
   }
 ]

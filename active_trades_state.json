@@ -131,7 +131,8 @@
     "SIMPLE_PULLBACK:OUSDT:LONG": 1797334251,
     "SIMPLE_PULLBACK:XAUUSDT:SHORT": 1797399935,
     "SIMPLE_PULLBACK:FRAXUSDT:LONG": 1797405337,
-    "SIMPLE_PULLBACK:ETHUSDT:SHORT": 1797402647
+    "SIMPLE_PULLBACK:ETHUSDT:SHORT": 1797402647,
+    "SIMPLE_PULLBACK:HYPEUSDT:LONG": 1797406255
   },
   "SWING:BNBUSDT:SHORT:1796367600000": {
     "symbol": "BNBUSDT",
@@ -172,10 +173,10 @@
     "engine": "SIMPLE_PULLBACK",
     "side": "LONG",
     "entry": 0.28642,
-    "sl": 0.25605794991237935,
+    "sl": 0.28642,
     "tp1": 0.3228544601051448,
     "tp2": 0.34714410017524133,
-    "be_alerted": false
+    "be_alerted": true
   },
   "SIMPLE_PULLBACK:BTCUSDT:SHORT:1797399900000": {
     "symbol": "BTCUSDT",
@@ -212,9 +213,19 @@
     "engine": "SIMPLE_PULLBACK",
     "side": "LONG",
     "entry": 0.29673,
-    "sl": 0.2735322956233297,
+    "sl": 0.29673,
     "tp1": 0.32456724525200437,
     "tp2": 0.3431254087533406,
+    "be_alerted": true
+  },
+  "SIMPLE_PULLBACK:HYPEUSDT:LONG:1797405300000": {
+    "symbol": "HYPEUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "LONG",
+    "entry": 63.276,
+    "sl": 62.45858279260811,
+    "tp1": 64.25690064887027,
+    "tp2": 64.91083441478378,
     "be_alerted": false
   }
 }

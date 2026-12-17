@@ -349,5 +349,41 @@
     "entry": 135.61,
     "exit": 134.45691570656368,
     "outcome": "SL"
+  },
+  {
+    "ts": 1797519657,
+    "symbol": "SOLUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "LONG",
+    "entry": 56.801,
+    "exit": 57.43360202394392,
+    "outcome": "TP2"
+  },
+  {
+    "ts": 1797519658,
+    "symbol": "DOGEUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "LONG",
+    "entry": 0.04586,
+    "exit": 0.046359466664917304,
+    "outcome": "TP2"
+  },
+  {
+    "ts": 1797519658,
+    "symbol": "ADAUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "LONG",
+    "entry": 0.1279,
+    "exit": 0.1298943958309492,
+    "outcome": "TP2"
+  },
+  {
+    "ts": 1797519659,
+    "symbol": "ZECUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "LONG",
+    "entry": 665.6,
+    "exit": 676.4554657903797,
+    "outcome": "TP2"
   }
 ]

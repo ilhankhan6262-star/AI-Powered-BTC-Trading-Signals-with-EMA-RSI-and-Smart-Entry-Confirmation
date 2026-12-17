@@ -412,5 +412,14 @@
     "entry": 46039.2,
     "exit": 45709.76144168714,
     "outcome": "SL"
+  },
+  {
+    "ts": 1797549344,
+    "symbol": "ZECUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "LONG",
+    "entry": 666.43,
+    "exit": 666.43,
+    "outcome": "SL"
   }
 ]

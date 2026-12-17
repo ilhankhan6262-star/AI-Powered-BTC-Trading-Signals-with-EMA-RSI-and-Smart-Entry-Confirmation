@@ -191,15 +191,5 @@
     "tp1": 681.9906467598884,
     "tp2": 692.3644112664807,
     "be_alerted": true
-  },
-  "SIMPLE_PULLBACK:BTCUSDT:LONG:1797538500000": {
-    "symbol": "BTCUSDT",
-    "engine": "SIMPLE_PULLBACK",
-    "side": "LONG",
-    "entry": 46039.2,
-    "sl": 45709.76144168714,
-    "tp1": 46434.52626997543,
-    "tp2": 46698.07711662572,
-    "be_alerted": false
   }
 }

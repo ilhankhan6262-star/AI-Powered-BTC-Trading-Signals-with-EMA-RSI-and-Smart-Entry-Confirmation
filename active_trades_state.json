@@ -157,15 +157,5 @@
     "tp3": 0.008076288870003917,
     "be_alerted": true,
     "tp2_alerted": true
-  },
-  "SIMPLE_PULLBACK:HYPEUSDT:LONG:1797491700000": {
-    "symbol": "HYPEUSDT",
-    "engine": "SIMPLE_PULLBACK",
-    "side": "LONG",
-    "entry": 65.739,
-    "sl": 65.08650380177505,
-    "tp1": 66.52199543786995,
-    "tp2": 67.04399239644991,
-    "be_alerted": false
   }
 }

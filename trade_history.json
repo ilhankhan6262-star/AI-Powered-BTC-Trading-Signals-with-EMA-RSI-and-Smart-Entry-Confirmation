@@ -313,5 +313,14 @@
     "entry": 45143.2,
     "exit": 45499.37388093563,
     "outcome": "TP1"
+  },
+  {
+    "ts": 1797505254,
+    "symbol": "HYPEUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "LONG",
+    "entry": 65.435,
+    "exit": 66.3089353705715,
+    "outcome": "TP1"
   }
 ]

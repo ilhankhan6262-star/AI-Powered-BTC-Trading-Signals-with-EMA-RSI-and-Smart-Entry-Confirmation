@@ -394,5 +394,14 @@
     "entry": 666.43,
     "exit": 681.9906467598884,
     "outcome": "TP1"
+  },
+  {
+    "ts": 1797537654,
+    "symbol": "HYPEUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "LONG",
+    "entry": 65.854,
+    "exit": 64.96761821172164,
+    "outcome": "SL"
   }
 ]

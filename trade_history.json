@@ -340,5 +340,14 @@
     "entry": 65.435,
     "exit": 65.435,
     "outcome": "SL"
+  },
+  {
+    "ts": 1797516939,
+    "symbol": "ANTUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "LONG",
+    "entry": 135.61,
+    "exit": 134.45691570656368,
+    "outcome": "SL"
   }
 ]

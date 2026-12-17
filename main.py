@@ -13,13 +13,13 @@ import numpy as np
 
 
 # ============================================================
-# SIMPLE TREND PULLBACK BOT v8.1
-# Clean, Low-Complexity Strategy on 15M Candle Close:
-# 1. Trend Filter: EMA(50) vs EMA(200)
+# SIMPLE TREND PULLBACK BOT v8.2
+# Balanced 15M Candle Close Strategy + Astro & Forward Outlook:
+# 1. Trend Filter: EMA(50) vs EMA(200) + anti-flat chop guard
 # 2. Pullback Zone: Touch/dip near EMA(21) with healthy RSI(14) + anti-chase guard
 # 3. Confirmation: Strong trend-aligned 15M candle close + volume
-# 4. Risk Management: ATR-based SL (1.2x ATR), TP1 (1.2R), TP2 (2.0R)
-# + Separate Observation-Only ASTRO_WATCH Alert (7D + 15D Rough Estimate)
+# 4. Risk Management: ATR + swing-aware SL, TP1 (1.2R), TP2 (2.0R)
+# + Observation-Only ASTRO & FORWARD OUTLOOK (7D + 15D Estimate)
 # Bitget USDT-M Futures | ALERT ONLY
 # ============================================================
 
@@ -60,16 +60,18 @@ RETRIES = 4
 
 
 # ============================================================
-# SIMPLE STRATEGY PARAMETERS (15M CLOSE)
+# BALANCED STRATEGY PARAMETERS (15M CLOSE)
 # ============================================================
 
-PULLBACK_TOLERANCE_ATR = float(os.getenv("PULLBACK_TOLERANCE_ATR", "0.30"))
-MAX_CHASE_ATR = float(os.getenv("MAX_CHASE_ATR", "0.80"))
-MIN_BODY_RATIO = float(os.getenv("MIN_BODY_RATIO", "0.45"))
-MIN_VOLUME_RATIO = float(os.getenv("MIN_VOLUME_RATIO", "1.00"))
-MAX_FUNDING_ABS = float(os.getenv("MAX_FUNDING_ABS", "0.0010"))
+PULLBACK_TOLERANCE_ATR = float(os.getenv("PULLBACK_TOLERANCE_ATR", "0.35"))
+MAX_CHASE_ATR = float(os.getenv("MAX_CHASE_ATR", "0.85"))
+MIN_EMA_SPREAD_PCT = float(os.getenv("MIN_EMA_SPREAD_PCT", "0.0025"))  # 0.25% light chop guard
+SWING_LOOKBACK = max(3, int(os.getenv("SWING_LOOKBACK", "6")))
+MIN_BODY_RATIO = float(os.getenv("MIN_BODY_RATIO", "0.42"))
+MIN_VOLUME_RATIO = float(os.getenv("MIN_VOLUME_RATIO", "0.95"))
+MAX_FUNDING_ABS = float(os.getenv("MAX_FUNDING_ABS", "0.0012"))
 
-SL_ATR_MULT = float(os.getenv("SL_ATR_MULT", "1.20"))
+SL_ATR_MULT = float(os.getenv("SL_ATR_MULT", "1.25"))
 MIN_SL_PCT = float(os.getenv("MIN_SL_PCT", "0.0030"))
 GOLD_MIN_SL_PCT = float(os.getenv("GOLD_MIN_SL_PCT", "0.0015"))
 RR_TP1 = float(os.getenv("RR_TP1", "1.2"))
@@ -128,7 +130,7 @@ logging.basicConfig(
 log = logging.getLogger("simple-pullback-bot")
 
 SESSION = requests.Session()
-SESSION.headers.update({"User-Agent": "SimplePullbackBot/8.1"})
+SESSION.headers.update({"User-Agent": "SimplePullbackBot/8.2"})
 
 API_LOCK = threading.Lock()
 LAST_API_CALL = 0.0
@@ -276,7 +278,7 @@ def select_symbols(contracts=None, tickers=None):
 
 
 # ============================================================
-# INDICATORS & SIMPLE TREND PULLBACK ENGINE (15M CLOSE)
+# INDICATORS & BALANCED TREND PULLBACK ENGINE (15M CLOSE)
 # ============================================================
 
 def add_indicators(df):
@@ -332,18 +334,19 @@ def fetch_candles(symbol, granularity, limit=CANDLE_LIMIT):
 
 def analyze_symbol_simple_pullback(symbol, d15, funding_rate):
     """
-    Simple, clean trend-following pullback strategy on 15M candle close.
+    Balanced trend-following pullback strategy on 15M candle close.
+    Avoids flat EMA chop without over-filtering active moves.
     """
     reasons = {
         "no_trend_or_pullback": 0,
+        "flat_trend_chop_skip": 0,
         "chasing_entry_skip": 0,
         "weak_candle_or_volume": 0,
         "extreme_funding_skip": 0,
     }
 
     c15 = d15.iloc[-1]
-    prev1 = d15.iloc[-2]
-    prev2 = d15.iloc[-3]
+    swing_slice = d15.iloc[-SWING_LOOKBACK:]
 
     entry = float(c15.close)
     atr = max(float(c15.atr), entry * 0.001)
@@ -354,8 +357,9 @@ def analyze_symbol_simple_pullback(symbol, d15, funding_rate):
     vol_ratio = float(c15.volume_ratio)
     body_ratio = float(c15.body_ratio)
 
-    recent_low = min(float(c15.low), float(prev1.low), float(prev2.low))
-    recent_high = max(float(c15.high), float(prev1.high), float(prev2.high))
+    ema_spread_pct = abs(ema50 - ema200) / max(entry, 1e-8)
+    recent_low = float(swing_slice.low.min())
+    recent_high = float(swing_slice.high.max())
 
     side = None
 
@@ -364,9 +368,9 @@ def analyze_symbol_simple_pullback(symbol, d15, funding_rate):
         ema50 > ema200
         and entry > ema50
         and recent_low <= ema21 + PULLBACK_TOLERANCE_ATR * atr
-        and entry >= ema21 - 0.15 * atr
+        and entry >= ema21 - 0.20 * atr
         and float(c15.close) > float(c15.open)
-        and 36.0 <= rsi <= 62.0
+        and 35.0 <= rsi <= 65.0
     ):
         side = "LONG"
 
@@ -375,14 +379,19 @@ def analyze_symbol_simple_pullback(symbol, d15, funding_rate):
         ema50 < ema200
         and entry < ema50
         and recent_high >= ema21 - PULLBACK_TOLERANCE_ATR * atr
-        and entry <= ema21 + 0.15 * atr
+        and entry <= ema21 + 0.20 * atr
         and float(c15.close) < float(c15.open)
-        and 38.0 <= rsi <= 64.0
+        and 35.0 <= rsi <= 65.0
     ):
         side = "SHORT"
 
     if side is None:
         reasons["no_trend_or_pullback"] += 1
+        return [], reasons
+
+    # Light chop filter: skip only when EMA50 and EMA200 are practically flat/overlapping
+    if ema_spread_pct < MIN_EMA_SPREAD_PCT:
+        reasons["flat_trend_chop_skip"] += 1
         return [], reasons
 
     # Anti-chase guard: avoid late entries too far away from EMA21
@@ -444,7 +453,7 @@ def analyze_symbol_simple_pullback(symbol, d15, funding_rate):
 
 
 # ============================================================
-# SEPARATE OBSERVATION-ONLY ASTRO WATCH (7D + 15D ROUGH ESTIMATE)
+# ASTRO WATCH (KEPT AS-IS) + FORWARD OUTLOOK SYNTHESIS
 # ============================================================
 
 def compute_astro_watch_windows(symbol, close_price, atr_val, now_ts=None):
@@ -489,8 +498,62 @@ def compute_astro_watch_windows(symbol, close_price, atr_val, now_ts=None):
     }
 
 
-def build_astro_watch_message(watch):
-    return (
+def build_forward_outlook(watch, price_info, funding_rate=0.0):
+    """
+    Combines Astro cycle bias with current price/EMA/RSI/funding context
+    to give a clear short-to-medium-term outlook (not a guarantee).
+    """
+    price = float(price_info.get("close", watch["current_price"]) or watch["current_price"])
+    ema50 = float(price_info.get("ema50", price) or price)
+    ema200 = float(price_info.get("ema200", price) or price)
+    rsi = float(price_info.get("rsi", 50.0) or 50.0)
+    atr = max(float(price_info.get("atr15", price * 0.01) or price * 0.01), price * 0.002)
+
+    tech_bias = "BULLISH" if (ema50 > ema200 and price >= ema50) else (
+        "BEARISH" if (ema50 < ema200 and price <= ema50) else "MIXED / RANGE"
+    )
+    astro_bias = watch["bias"]
+
+    aligned = (astro_bias == "LONG" and tech_bias == "BULLISH") or (
+        astro_bias == "SHORT" and tech_bias == "BEARISH"
+    )
+
+    if aligned:
+        alignment_note = "Astro + Trend dono ek rukh dikha rahe hain (higher alignment, phir bhi confirmation zaroori)."
+    elif tech_bias == "MIXED / RANGE":
+        alignment_note = "Market abhi range/transition mein hai; breakout ya pullback confirmation ka intezar behtar."
+    else:
+        alignment_note = "Astro cycle aur current trend alag rukh mein hain; fakeouts ya pullback traps ka khayal rakhein."
+
+    if rsi >= 68:
+        momentum_note = f"RSI ({rsi:.1f}) overheated/high zone ke qareeb hai — chhoti pullback/cooling aa sakti hai."
+    elif rsi <= 32:
+        momentum_note = f"RSI ({rsi:.1f}) oversold/low zone ke qareeb hai — bounce ya relief move aa sakta hai."
+    else:
+        momentum_note = f"RSI ({rsi:.1f}) neutral/healthy zone mein hai — dono taraf move ki gunjaish maujood hai."
+
+    if funding_rate > MAX_FUNDING_ABS:
+        funding_note = f"Funding positive ({funding_rate*100:.4f}%) hai — longs crowded hon toh pullback/squeeze aa sakta hai."
+    elif funding_rate < -MAX_FUNDING_ABS:
+        funding_note = f"Funding negative ({funding_rate*100:.4f}%) hai — shorts crowded hon toh short-squeeze aa sakta hai."
+    else:
+        funding_note = f"Funding normal ({funding_rate*100:.4f}%) hai."
+
+    next_24h_range_low = max(1e-8, price - atr * math.sqrt(96.0) * 0.65)
+    next_24h_range_high = price + atr * math.sqrt(96.0) * 0.65
+
+    return {
+        "tech_bias": tech_bias,
+        "alignment_note": alignment_note,
+        "momentum_note": momentum_note,
+        "funding_note": funding_note,
+        "range_24h_low": next_24h_range_low,
+        "range_24h_high": next_24h_range_high,
+    }
+
+
+def build_astro_watch_message(watch, outlook=None):
+    base_msg = (
         f"🔮 ASTRO WATCH (OBSERVATION ONLY — NOT A TRADE SIGNAL)\n\n"
         f"Coin: {watch['symbol']} ({watch['bias']} Bias)\n"
         f"Cycle Window: {watch['cycle_label']} ({watch['utc_str']})\n"
@@ -500,9 +563,21 @@ def build_astro_watch_message(watch):
         f"Note: Yeh sirf time/cycle observation aur rough volatility estimate hai; "
         f"asli trades Simple Trend Pullback (15M Close) setup par hi depend karte hain."
     )
+    if not outlook:
+        return base_msg
+
+    return (
+        f"{base_msg}\n\n"
+        f"🧭 AANE WALE WAQT KA OUTLOOK (ROUGH ESTIMATE)\n"
+        f"• Tech Structure: {outlook['tech_bias']}\n"
+        f"• 24H Volatility Band: {fmt(outlook['range_24h_low'])} – {fmt(outlook['range_24h_high'])}\n"
+        f"• Alignment: {outlook['alignment_note']}\n"
+        f"• Momentum: {outlook['momentum_note']}\n"
+        f"• Funding: {outlook['funding_note']}"
+    )
 
 
-def run_astro_watch_check(symbols, price_map, now_ts):
+def run_astro_watch_check(symbols, price_map, now_ts, funding_map=None):
     if not symbols or not price_map:
         return 0
     astro_state = load_state(ASTRO_STATE_FILE, dict)
@@ -523,6 +598,8 @@ def run_astro_watch_check(symbols, price_map, now_ts):
         atr_val=float(p_info.get("atr15", p_info["close"] * 0.01) or p_info["close"] * 0.01),
         now_ts=now_ts,
     )
+    fr = float((funding_map or {}).get(ref_sym, 0.0) or 0.0)
+    outlook = build_forward_outlook(watch, p_info, funding_rate=fr)
 
     state_key = f"ASTRO:{ref_sym}"
     last_entry = astro_state.get(state_key)
@@ -533,7 +610,7 @@ def run_astro_watch_check(symbols, price_map, now_ts):
         last_ts = int(last_entry.get("ts", 0) or 0)
 
     if watch["window_id"] != last_win and (now_ts - last_ts) >= ASTRO_COOLDOWN_SEC:
-        if send_telegram(build_astro_watch_message(watch)):
+        if send_telegram(build_astro_watch_message(watch, outlook=outlook)):
             astro_state[state_key] = {"window_id": watch["window_id"], "ts": now_ts}
             changed = True
             sent += 1
@@ -692,15 +769,24 @@ def check_active_trades_for_break_even(symbol, candle_high, candle_low, close_pr
 
 def build_signal_message(signal):
     side_icon = "🟢 LONG" if signal["side"] == "LONG" else "🔴 SHORT"
+    entry = float(signal["entry"])
+    sl = float(signal["sl"])
+    tp1 = float(signal["tp1"])
+    tp2 = float(signal["tp2"])
+
+    sl_pct = (abs(entry - sl) / entry * 100.0) if entry > 0 else 0.0
+    tp1_pct = (abs(tp1 - entry) / entry * 100.0) if entry > 0 else 0.0
+    tp2_pct = (abs(tp2 - entry) / entry * 100.0) if entry > 0 else 0.0
+
     return (
         f"🎯 SIMPLE TREND PULLBACK SIGNAL (15M CLOSE)\n\n"
         f"Coin: {signal['symbol']} ({side_icon})\n"
         f"Trend: {signal['trend_label']}\n"
         f"EMA21 Pullback Level: {fmt(signal['ema21'])}\n\n"
-        f"Entry (15M Close): {fmt(signal['entry'])}\n"
-        f"Stop Loss: {fmt(signal['sl'])}\n"
-        f"TP1 (1.2R): {fmt(signal['tp1'])}\n"
-        f"TP2 (2.0R): {fmt(signal['tp2'])}\n\n"
+        f"Entry (15M Close): {fmt(entry)}\n"
+        f"Stop Loss: {fmt(sl)} (-{sl_pct:.2f}% Risk)\n"
+        f"TP1 (1:1.2R): {fmt(tp1)} (+{tp1_pct:.2f}%)\n"
+        f"TP2 (1:2.0R): {fmt(tp2)} (+{tp2_pct:.2f}%)\n\n"
         f"Volume Ratio (15M): x{signal['volume_ratio15']:.2f} | RSI (14): {signal['rsi15']:.1f}\n"
         f"Funding Rate: {signal['funding_rate']*100:.4f}%\n"
         f"Setup: {signal['confirmation']}\n\n"
@@ -736,6 +822,9 @@ def process_symbol(symbol, funding_map):
             "low": float(c15.low),
             "close": float(c15.close),
             "atr15": float(c15.atr),
+            "ema50": float(c15.ema50),
+            "ema200": float(c15.ema200),
+            "rsi": float(c15.rsi),
         }
         return symbol, signals, reasons, price_info
     except Exception as exc:
@@ -766,7 +855,7 @@ def is_in_direction_cooldown(cooldowns, symbol, side, now_ts):
 
 
 def main():
-    log.info("Running Simple Trend Pullback Bot v8.1 (15M Close)")
+    log.info("Running Simple Trend Pullback Bot v8.2 (15M Close)")
     if not TOKEN or not CHAT_ID:
         log.warning("Telegram credentials not set (TOKEN=%s, CHAT_ID=%s)", bool(TOKEN), bool(CHAT_ID))
 
@@ -855,8 +944,8 @@ def main():
             active_trades["_direction_cooldowns"] = dir_cooldowns
             save_state(active_trades, ACTIVE_TRADES_FILE)
 
-    astro_sent = run_astro_watch_check(symbols, latest_price_map, now_ts)
-    log.info("Astro watch check completed (7D + 15D). Sent=%d [Observation Only]", astro_sent)
+    astro_sent = run_astro_watch_check(symbols, latest_price_map, now_ts, funding_map=funding_map)
+    log.info("Astro & forward outlook check completed. Sent=%d [Observation Only]", astro_sent)
 
     active_skips = {k: v for k, v in total_reasons.items() if v > 0}
     log.info(

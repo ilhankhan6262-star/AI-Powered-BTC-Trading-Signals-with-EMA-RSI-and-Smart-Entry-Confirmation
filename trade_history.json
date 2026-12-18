@@ -484,5 +484,14 @@
     "entry": 134.84,
     "exit": 144.9672682000004,
     "outcome": "TP2"
+  },
+  {
+    "ts": 1797631254,
+    "symbol": "XAUUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "SHORT",
+    "entry": 3652.94,
+    "exit": 3664.365639006112,
+    "outcome": "SL"
   }
 ]

@@ -166,15 +166,5 @@
     "tp1": 0.09861978157117594,
     "tp2": 0.07720630261862657,
     "be_alerted": false
-  },
-  "SIMPLE_PULLBACK:XAUUSDT:SHORT:1797626700000": {
-    "symbol": "XAUUSDT",
-    "engine": "SIMPLE_PULLBACK",
-    "side": "SHORT",
-    "entry": 3652.94,
-    "sl": 3664.365639006112,
-    "tp1": 3639.229233192666,
-    "tp2": 3630.0887219877764,
-    "be_alerted": false
   }
 }

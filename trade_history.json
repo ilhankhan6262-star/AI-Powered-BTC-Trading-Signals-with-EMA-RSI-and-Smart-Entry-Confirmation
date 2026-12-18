@@ -439,5 +439,14 @@
     "entry": 134.84,
     "exit": 140.91636092000024,
     "outcome": "TP1"
+  },
+  {
+    "ts": 1797592551,
+    "symbol": null,
+    "engine": "SIMPLE_PULLBACK",
+    "side": "LONG",
+    "entry": 0.799,
+    "exit": 0.799,
+    "outcome": "SL"
   }
 ]

@@ -43,13 +43,6 @@
     "tp1": 0.7074758389463175,
     "be_alerted": false
   },
-  "OUSDT": {
-    "side": "LONG",
-    "entry": 0.799,
-    "tp1": 0.84595203301438,
-    "be_alerted": true,
-    "sl": 0.799
-  },
   "XRPUSDT": {
     "side": "SHORT",
     "entry": 0.9403,

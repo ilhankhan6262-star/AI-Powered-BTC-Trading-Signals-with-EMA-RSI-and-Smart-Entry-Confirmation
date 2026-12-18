@@ -178,10 +178,10 @@
     "engine": "SIMPLE_PULLBACK",
     "side": "LONG",
     "entry": 134.84,
-    "sl": 129.7763658999998,
+    "sl": 134.84,
     "tp1": 140.91636092000024,
     "tp2": 144.9672682000004,
-    "be_alerted": false
+    "be_alerted": true
   },
   "SIMPLE_PULLBACK:HYPEUSDT:SHORT:1797579900000": {
     "symbol": "HYPEUSDT",

@@ -13,12 +13,14 @@ import numpy as np
 
 
 # ============================================================
-# SIMPLE TREND PULLBACK BOT v8.2
-# Balanced 15M Candle Close Strategy + Astro & Forward Outlook:
-# 1. Trend Filter: EMA(50) vs EMA(200) + anti-flat chop guard
-# 2. Pullback Zone: Touch/dip near EMA(21) with healthy RSI(14) + anti-chase guard
-# 3. Confirmation: Strong trend-aligned 15M candle close + volume
-# 4. Risk Management: ATR + swing-aware SL, TP1 (1.2R), TP2 (2.0R)
+# SIMPLE TREND PULLBACK BOT v8.3
+# Balanced 1H Trend Tag + 15M Candle Close Strategy
+# + Astro & Forward Outlook:
+# 1. 1H Trend Check (Soft/Balanced): EMA(50) vs EMA(200) tag
+# 2. 15M Trend Filter: EMA(50) vs EMA(200) + anti-flat chop guard
+# 3. Pullback Zone: Touch/dip near EMA(21) with RSI(14) + anti-chase
+# 4. Confirmation: Strong trend-aligned 15M candle close + volume
+# 5. Risk Management: ATR + swing-aware SL, TP1 (1.2R), TP2 (2.0R)
 # + Observation-Only ASTRO & FORWARD OUTLOOK (7D + 15D Estimate)
 # Bitget USDT-M Futures | ALERT ONLY
 # ============================================================
@@ -49,6 +51,7 @@ TOP_N = 10
 
 MIN_QUOTE_VOLUME = float(os.getenv("MIN_QUOTE_VOLUME", "10000000"))
 CANDLE_LIMIT = 300
+H1_CANDLE_LIMIT = 240
 
 MAX_WORKERS = max(1, int(os.getenv("MAX_WORKERS", "2")))
 API_INTERVAL = float(os.getenv("API_MIN_INTERVAL", "0.35"))
@@ -60,8 +63,11 @@ RETRIES = 4
 
 
 # ============================================================
-# BALANCED STRATEGY PARAMETERS (15M CLOSE)
+# BALANCED STRATEGY PARAMETERS (15M CLOSE + BALANCED 1H TAG)
 # ============================================================
+
+REQUIRE_1H_TREND_STRICT = os.getenv("REQUIRE_1H_TREND_STRICT", "false").strip().lower() in ("1", "true", "yes")
+H1_REQUIRE_PRICE_SIDE = os.getenv("H1_REQUIRE_PRICE_SIDE", "false").strip().lower() in ("1", "true", "yes")
 
 PULLBACK_TOLERANCE_ATR = float(os.getenv("PULLBACK_TOLERANCE_ATR", "0.35"))
 MAX_CHASE_ATR = float(os.getenv("MAX_CHASE_ATR", "0.85"))
@@ -130,7 +136,7 @@ logging.basicConfig(
 log = logging.getLogger("simple-pullback-bot")
 
 SESSION = requests.Session()
-SESSION.headers.update({"User-Agent": "SimplePullbackBot/8.2"})
+SESSION.headers.update({"User-Agent": "SimplePullbackBot/8.3"})
 
 API_LOCK = threading.Lock()
 LAST_API_CALL = 0.0
@@ -278,7 +284,7 @@ def select_symbols(contracts=None, tickers=None):
 
 
 # ============================================================
-# INDICATORS & BALANCED TREND PULLBACK ENGINE (15M CLOSE)
+# INDICATORS & BALANCED TREND PULLBACK ENGINE (15M + 1H)
 # ============================================================
 
 def add_indicators(df):
@@ -307,7 +313,7 @@ def add_indicators(df):
     return df
 
 
-def fetch_candles(symbol, granularity, limit=CANDLE_LIMIT):
+def fetch_candles(symbol, granularity, limit=CANDLE_LIMIT, min_rows=210):
     data = api_get(
         "/api/v2/mix/market/candles",
         {"symbol": symbol, "productType": PRODUCT_TYPE, "granularity": granularity, "limit": str(limit)},
@@ -326,16 +332,35 @@ def fetch_candles(symbol, granularity, limit=CANDLE_LIMIT):
     now_ms = int(time.time() * 1000)
     df = df[df.timestamp + intervals.get(granularity, 300000) <= now_ms].copy()
 
-    if len(df) < 210:
+    if len(df) < min_rows:
         raise RuntimeError(f"Not enough closed candles for {symbol} {granularity}: {len(df)}")
 
     return add_indicators(df.reset_index(drop=True))
 
 
-def analyze_symbol_simple_pullback(symbol, d15, funding_rate):
+def get_h1_trend(d1h):
     """
-    Balanced trend-following pullback strategy on 15M candle close.
-    Avoids flat EMA chop without over-filtering active moves.
+    Returns ('BULLISH' | 'BEARISH' | 'NEUTRAL', label) from closed 1H candles.
+    """
+    if d1h is None or len(d1h) < 205:
+        return "NEUTRAL", "1H Unverified"
+
+    c1h = d1h.iloc[-1]
+    close_1h = float(c1h.close)
+    ema50_1h = float(c1h.ema50)
+    ema200_1h = float(c1h.ema200)
+
+    if ema50_1h > ema200_1h and (not H1_REQUIRE_PRICE_SIDE or close_1h >= ema50_1h):
+        return "BULLISH", "1H Bullish (EMA50 > EMA200)"
+    if ema50_1h < ema200_1h and (not H1_REQUIRE_PRICE_SIDE or close_1h <= ema50_1h):
+        return "BEARISH", "1H Bearish (EMA50 < EMA200)"
+    return "NEUTRAL", "1H Mixed/Neutral"
+
+
+def analyze_symbol_simple_pullback(symbol, d15, funding_rate, d1h=None):
+    """
+    Balanced trend-following pullback strategy on 15M candle close
+    with balanced 1H trend tag (optional strict block via env).
     """
     reasons = {
         "no_trend_or_pullback": 0,
@@ -343,6 +368,8 @@ def analyze_symbol_simple_pullback(symbol, d15, funding_rate):
         "chasing_entry_skip": 0,
         "weak_candle_or_volume": 0,
         "extreme_funding_skip": 0,
+        "h1_unavailable_skip": 0,
+        "h1_trend_mismatch_skip": 0,
     }
 
     c15 = d15.iloc[-1]
@@ -389,6 +416,19 @@ def analyze_symbol_simple_pullback(symbol, d15, funding_rate):
         reasons["no_trend_or_pullback"] += 1
         return [], reasons
 
+    # Balanced 1H trend gate (signals block nahi honge jab tak strict mode ON na ho)
+    h1_bias, h1_label = get_h1_trend(d1h)
+    if REQUIRE_1H_TREND_STRICT:
+        if h1_bias == "NEUTRAL":
+            reasons["h1_unavailable_skip"] += 1
+            return [], reasons
+        if side == "LONG" and h1_bias != "BULLISH":
+            reasons["h1_trend_mismatch_skip"] += 1
+            return [], reasons
+        if side == "SHORT" and h1_bias != "BEARISH":
+            reasons["h1_trend_mismatch_skip"] += 1
+            return [], reasons
+
     # Light chop filter: skip only when EMA50 and EMA200 are practically flat/overlapping
     if ema_spread_pct < MIN_EMA_SPREAD_PCT:
         reasons["flat_trend_chop_skip"] += 1
@@ -431,6 +471,11 @@ def analyze_symbol_simple_pullback(symbol, d15, funding_rate):
         tp2 = entry - RR_TP2 * risk
         trend_label = "Downtrend (EMA50 < EMA200)"
 
+    h1_tag = h1_label
+    if h1_bias != "NEUTRAL":
+        aligned = (side == "LONG" and h1_bias == "BULLISH") or (side == "SHORT" and h1_bias == "BEARISH")
+        h1_tag = f"{h1_label} [ALIGNED]" if aligned else f"{h1_label} [COUNTER]"
+
     signal = {
         "engine": "SIMPLE_PULLBACK",
         "symbol": symbol,
@@ -446,7 +491,8 @@ def analyze_symbol_simple_pullback(symbol, d15, funding_rate):
         "volume_ratio15": vol_ratio,
         "ema21": ema21,
         "trend_label": trend_label,
-        "confirmation": f"15M Close Pullback to EMA21 ({fmt(ema21)}) in {trend_label}",
+        "h1_trend": h1_tag,
+        "confirmation": f"15M Close Pullback to EMA21 ({fmt(ema21)}) in {trend_label} | {h1_tag}",
         "funding_rate": funding_rate,
     }
     return [signal], reasons
@@ -499,10 +545,6 @@ def compute_astro_watch_windows(symbol, close_price, atr_val, now_ts=None):
 
 
 def build_forward_outlook(watch, price_info, funding_rate=0.0):
-    """
-    Combines Astro cycle bias with current price/EMA/RSI/funding context
-    to give a clear short-to-medium-term outlook (not a guarantee).
-    """
     price = float(price_info.get("close", watch["current_price"]) or watch["current_price"])
     ema50 = float(price_info.get("ema50", price) or price)
     ema200 = float(price_info.get("ema200", price) or price)
@@ -561,7 +603,7 @@ def build_astro_watch_message(watch, outlook=None):
         f"7-Day (1 Hafta) Rough Est. Level: {fmt(watch['est_7d_level'])}\n"
         f"15-Day Rough Est. Level: {fmt(watch['est_15d_level'])}\n\n"
         f"Note: Yeh sirf time/cycle observation aur rough volatility estimate hai; "
-        f"asli trades Simple Trend Pullback (15M Close) setup par hi depend karte hain."
+        f"asli trades Simple Trend Pullback (15M Close + 1H Check) setup par hi depend karte hain."
     )
     if not outlook:
         return base_msg
@@ -782,6 +824,7 @@ def build_signal_message(signal):
         f"🎯 SIMPLE TREND PULLBACK SIGNAL (15M CLOSE)\n\n"
         f"Coin: {signal['symbol']} ({side_icon})\n"
         f"Trend: {signal['trend_label']}\n"
+        f"1H Filter: {signal.get('h1_trend', '1H Unverified')}\n"
         f"EMA21 Pullback Level: {fmt(signal['ema21'])}\n\n"
         f"Entry (15M Close): {fmt(entry)}\n"
         f"Stop Loss: {fmt(sl)} (-{sl_pct:.2f}% Risk)\n"
@@ -813,9 +856,15 @@ def send_telegram(message):
 
 def process_symbol(symbol, funding_map):
     try:
-        d15 = fetch_candles(symbol, "15m")
+        d15 = fetch_candles(symbol, "15m", limit=CANDLE_LIMIT, min_rows=210)
+        d1h = None
+        try:
+            d1h = fetch_candles(symbol, "1H", limit=H1_CANDLE_LIMIT, min_rows=205)
+        except Exception as h1_exc:
+            log.warning("1H fetch failed for %s: %s", symbol, h1_exc)
+
         fr = funding_map.get(symbol, 0.0)
-        signals, reasons = analyze_symbol_simple_pullback(symbol, d15, fr)
+        signals, reasons = analyze_symbol_simple_pullback(symbol, d15, fr, d1h=d1h)
         c15 = d15.iloc[-1]
         price_info = {
             "high": float(c15.high),
@@ -855,7 +904,7 @@ def is_in_direction_cooldown(cooldowns, symbol, side, now_ts):
 
 
 def main():
-    log.info("Running Simple Trend Pullback Bot v8.2 (15M Close)")
+    log.info("Running Simple Trend Pullback Bot v8.3 (15M Close + Balanced 1H Check)")
     if not TOKEN or not CHAT_ID:
         log.warning("Telegram credentials not set (TOKEN=%s, CHAT_ID=%s)", bool(TOKEN), bool(CHAT_ID))
 
@@ -934,8 +983,8 @@ def main():
             active_trades["_direction_cooldowns"] = dir_cooldowns
             save_state(active_trades, ACTIVE_TRADES_FILE)
             log.info(
-                "SIMPLE_PULLBACK Signal dispatched -> %s %s | Entry=%s SL=%s TP1=%s TP2=%s RSI=%.1f Vol=x%.2f",
-                sym, side,
+                "SIMPLE_PULLBACK Signal dispatched -> %s %s | 1H=%s | Entry=%s SL=%s TP1=%s TP2=%s RSI=%.1f Vol=x%.2f",
+                sym, side, signal.get("h1_trend", "1H Unverified"),
                 fmt(signal["entry"]), fmt(signal["sl"]),
                 fmt(signal["tp1"]), fmt(signal["tp2"]),
                 signal["rsi15"], signal["volume_ratio15"],

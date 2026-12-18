@@ -183,16 +183,6 @@
     "tp2": 144.9672682000004,
     "be_alerted": false
   },
-  "SIMPLE_PULLBACK:ADAUSDT:LONG:1797552900000": {
-    "symbol": "ADAUSDT",
-    "engine": "SIMPLE_PULLBACK",
-    "side": "LONG",
-    "entry": 0.1291,
-    "sl": 0.126120728448664,
-    "tp1": 0.13267512586160318,
-    "tp2": 0.13505854310267196,
-    "be_alerted": false
-  },
   "SIMPLE_PULLBACK:HYPEUSDT:SHORT:1797579900000": {
     "symbol": "HYPEUSDT",
     "engine": "SIMPLE_PULLBACK",

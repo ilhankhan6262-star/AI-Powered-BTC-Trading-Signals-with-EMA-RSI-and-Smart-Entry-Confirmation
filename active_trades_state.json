@@ -176,15 +176,5 @@
     "tp1": 140.91636092000024,
     "tp2": 144.9672682000004,
     "be_alerted": true
-  },
-  "SIMPLE_PULLBACK:ETHUSDT:LONG:1797603300000": {
-    "symbol": "ETHUSDT",
-    "engine": "SIMPLE_PULLBACK",
-    "side": "LONG",
-    "entry": 1438.57,
-    "sl": 1438.57,
-    "tp1": 1464.5087717133656,
-    "tp2": 1481.8012861889426,
-    "be_alerted": true
   }
 }

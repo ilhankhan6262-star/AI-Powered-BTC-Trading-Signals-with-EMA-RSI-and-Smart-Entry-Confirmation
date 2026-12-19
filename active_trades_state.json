@@ -169,16 +169,6 @@
     "tp2": 0.07720630261862657,
     "be_alerted": false
   },
-  "SIMPLE_PULLBACK:XRPUSDT:LONG:1797673500000": {
-    "symbol": "XRPUSDT",
-    "engine": "SIMPLE_PULLBACK",
-    "side": "LONG",
-    "entry": 0.7965,
-    "sl": 0.7914470893321426,
-    "tp1": 0.8025634928014289,
-    "tp2": 0.8066058213357148,
-    "be_alerted": false
-  },
   "SIMPLE_PULLBACK:LISTAUSDT:LONG:1797678900000": {
     "symbol": "LISTAUSDT",
     "engine": "SIMPLE_PULLBACK",
@@ -187,26 +177,6 @@
     "sl": 0.09958157199203274,
     "tp1": 0.1172661136095607,
     "tp2": 0.1236968560159345,
-    "be_alerted": false
-  },
-  "SIMPLE_PULLBACK:DOGEUSDT:LONG:1797685200000": {
-    "symbol": "DOGEUSDT",
-    "engine": "SIMPLE_PULLBACK",
-    "side": "LONG",
-    "entry": 0.05008,
-    "sl": 0.04969416552817804,
-    "tp1": 0.05054300136618635,
-    "tp2": 0.050851668943643916,
-    "be_alerted": false
-  },
-  "SIMPLE_PULLBACK:XRPUSDT:LONG:1797689700000": {
-    "symbol": "XRPUSDT",
-    "engine": "SIMPLE_PULLBACK",
-    "side": "LONG",
-    "entry": 0.798,
-    "sl": 0.7916077066635828,
-    "tp1": 0.8056707520037008,
-    "tp2": 0.8107845866728345,
     "be_alerted": false
   },
   "SIMPLE_PULLBACK:ANTUSDT:LONG:1797692400000": {

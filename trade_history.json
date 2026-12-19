@@ -592,5 +592,32 @@
     "entry": 60.076,
     "exit": 60.076,
     "outcome": "BE_AFTER_TP1"
+  },
+  {
+    "ts": 1797701449,
+    "symbol": "XRPUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "LONG",
+    "entry": 0.7965,
+    "exit": 0.7914470893321426,
+    "outcome": "SL"
+  },
+  {
+    "ts": 1797701449,
+    "symbol": "XRPUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "LONG",
+    "entry": 0.798,
+    "exit": 0.7916077066635828,
+    "outcome": "SL"
+  },
+  {
+    "ts": 1797701450,
+    "symbol": "DOGEUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "LONG",
+    "entry": 0.05008,
+    "exit": 0.04969416552817804,
+    "outcome": "SL"
   }
 ]

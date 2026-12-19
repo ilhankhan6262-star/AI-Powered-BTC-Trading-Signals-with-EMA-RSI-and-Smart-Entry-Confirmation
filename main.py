@@ -13,8 +13,9 @@ import numpy as np
 
 
 # ============================================================
-# SIMPLE TREND PULLBACK BOT v8.3
+# SIMPLE TREND PULLBACK BOT v8.3.1
 # Balanced 1H Trend Tag + 15M Candle Close Strategy
+# + Counter-1H Risk Note + Clearer Duplicate/State Audit Logs
 # + Astro & Forward Outlook:
 # 1. 1H Trend Check (Soft/Balanced): EMA(50) vs EMA(200) tag
 # 2. 15M Trend Filter: EMA(50) vs EMA(200) + anti-flat chop guard
@@ -136,7 +137,7 @@ logging.basicConfig(
 log = logging.getLogger("simple-pullback-bot")
 
 SESSION = requests.Session()
-SESSION.headers.update({"User-Agent": "SimplePullbackBot/8.3"})
+SESSION.headers.update({"User-Agent": "SimplePullbackBot/8.3.1"})
 
 API_LOCK = threading.Lock()
 LAST_API_CALL = 0.0
@@ -676,7 +677,11 @@ def load_state(path, default_type=dict):
             if default_type is dict and isinstance(data, dict):
                 return data
             return default_type()
-    except Exception:
+    except FileNotFoundError:
+        log.info("State file not found yet (%s), starting fresh.", path)
+        return default_type()
+    except Exception as exc:
+        log.warning("Failed reading state file %s (%s), starting fresh.", path, exc)
         return default_type()
 
 
@@ -820,11 +825,19 @@ def build_signal_message(signal):
     tp1_pct = (abs(tp1 - entry) / entry * 100.0) if entry > 0 else 0.0
     tp2_pct = (abs(tp2 - entry) / entry * 100.0) if entry > 0 else 0.0
 
+    h1_trend = signal.get("h1_trend", "1H Unverified")
+    is_counter = "[COUNTER]" in h1_trend
+    risk_note = (
+        "Risk Note (COUNTER 1H): Low size rakhein, TP1 par heavy partial book karein aur SL break-even par shift karein."
+        if is_counter
+        else "Risk Note: TP1 par partial profit + break-even SL aur position size strictly manage karein."
+    )
+
     return (
         f"🎯 SIMPLE TREND PULLBACK SIGNAL (15M CLOSE)\n\n"
         f"Coin: {signal['symbol']} ({side_icon})\n"
         f"Trend: {signal['trend_label']}\n"
-        f"1H Filter: {signal.get('h1_trend', '1H Unverified')}\n"
+        f"1H Filter: {h1_trend}\n"
         f"EMA21 Pullback Level: {fmt(signal['ema21'])}\n\n"
         f"Entry (15M Close): {fmt(entry)}\n"
         f"Stop Loss: {fmt(sl)} (-{sl_pct:.2f}% Risk)\n"
@@ -833,7 +846,7 @@ def build_signal_message(signal):
         f"Volume Ratio (15M): x{signal['volume_ratio15']:.2f} | RSI (14): {signal['rsi15']:.1f}\n"
         f"Funding Rate: {signal['funding_rate']*100:.4f}%\n"
         f"Setup: {signal['confirmation']}\n\n"
-        f"Risk Note: TP1 par partial profit + break-even SL aur position size strictly manage karein."
+        f"{risk_note}"
     )
 
 
@@ -900,11 +913,12 @@ def register_active_trade(active_trades, signal):
 def is_in_direction_cooldown(cooldowns, symbol, side, now_ts):
     dir_key = f"SIMPLE_PULLBACK:{symbol}:{side}"
     last_ts = int(cooldowns.get(dir_key, 0) or 0)
-    return (now_ts - last_ts) < DIRECTION_COOLDOWN_SEC
+    remaining = DIRECTION_COOLDOWN_SEC - (now_ts - last_ts)
+    return remaining > 0, max(0, remaining)
 
 
 def main():
-    log.info("Running Simple Trend Pullback Bot v8.3 (15M Close + Balanced 1H Check)")
+    log.info("Running Simple Trend Pullback Bot v8.3.1 (15M Close + Balanced 1H Check)")
     if not TOKEN or not CHAT_ID:
         log.warning("Telegram credentials not set (TOKEN=%s, CHAT_ID=%s)", bool(TOKEN), bool(CHAT_ID))
 
@@ -957,6 +971,8 @@ def main():
             all_signals.extend(sigs)
 
     sent_count = 0
+    skipped_dup = 0
+    skipped_cd = 0
     cooldown_changed = False
 
     for signal in all_signals:
@@ -966,11 +982,14 @@ def main():
         ts = str(signal["candle_ts"])
 
         if bot_state.get(key) == ts:
-            log.info("Skipping duplicate SIMPLE_PULLBACK signal for %s %s on candle %s", sym, side, ts)
+            skipped_dup += 1
+            log.info("SKIP (dup candle) SIMPLE_PULLBACK %s %s ts=%s", sym, side, ts)
             continue
 
-        if is_in_direction_cooldown(dir_cooldowns, sym, side, now_ts):
-            log.info("Skipping SIMPLE_PULLBACK %s %s due to active cooldown (%ds)", sym, side, DIRECTION_COOLDOWN_SEC)
+        in_cd, rem_sec = is_in_direction_cooldown(dir_cooldowns, sym, side, now_ts)
+        if in_cd:
+            skipped_cd += 1
+            log.info("SKIP (cooldown %ds left) SIMPLE_PULLBACK %s %s", rem_sec, sym, side)
             continue
 
         if send_telegram(build_signal_message(signal)):
@@ -998,9 +1017,11 @@ def main():
 
     active_skips = {k: v for k, v in total_reasons.items() if v > 0}
     log.info(
-        "Simple Pullback scan completed. Matches=%d, Telegram sent=%d | Skips=%s",
+        "Simple Pullback scan completed. Matches=%d, Telegram sent=%d, Skipped(dup=%d, cd=%d) | Skips=%s",
         len(all_signals),
         sent_count,
+        skipped_dup,
+        skipped_cd,
         active_skips,
     )
     log.info("Engine performance summary -> %s", summarize_history_by_engine(trade_history))

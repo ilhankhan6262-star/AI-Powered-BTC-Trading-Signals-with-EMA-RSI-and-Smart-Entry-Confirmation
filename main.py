@@ -13,11 +13,12 @@ import numpy as np
 
 
 # ============================================================
-# SIMPLE TREND PULLBACK BOT v8.4
+# SIMPLE TREND PULLBACK BOT v8.4.2
 # Balanced 1H Trend Tag + 15M Candle Close Strategy
 # + Counter-1H Risk Note + Clearer Duplicate/State Audit Logs
 # + MIN_VOLUME_RATIO=1.05 + BE_AFTER_TP1 Tracking
 # + Batch Correlation Cap/Note + MAX_SL_PCT Wide-SL Guard
+# + 5 Fixed Core Coins (BTC, ETH, XRP, DOGE, SOL) + 5 High-Volume + Gold
 # Bitget USDT-M Futures | ALERT ONLY
 # ============================================================
 
@@ -43,7 +44,9 @@ CHAT_ID = (
 ).strip()
 
 GOLD = "XAUUSDT"
-TOP_N = 10
+CORE_COINS = 5
+HIGH_VOL_COINS = 5
+TOP_N = CORE_COINS + HIGH_VOL_COINS
 
 MIN_QUOTE_VOLUME = float(os.getenv("MIN_QUOTE_VOLUME", "10000000"))
 CANDLE_LIMIT = 300
@@ -84,13 +87,18 @@ RR_TP2 = float(os.getenv("RR_TP2", "2.0"))
 
 
 # ============================================================
-# SYMBOL FILTERS
+# SYMBOL FILTERS & 5 CORE + 5 HIGH-VOLUME CONFIG
 # ============================================================
 
-PREFERRED = [
-    "BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT",
-    "DOGEUSDT", "ADAUSDT", "AVAXUSDT", "LINKUSDT", "LTCUSDT"
+FIXED_CORE_SLOTS = [
+    ("BTCUSDT",),
+    ("ETHUSDT",),
+    ("XRPUSDT",),
+    ("DOGEUSDT",),
+    ("SOLUSDT",),
 ]
+
+PREFERRED = [slot[0] for slot in FIXED_CORE_SLOTS]
 
 EXCLUDED_BASES = {
     "USDT", "USDC", "BUSD", "FDUSD", "TUSD", "USDE", "DAI",
@@ -135,7 +143,7 @@ logging.basicConfig(
 log = logging.getLogger("simple-pullback-bot")
 
 SESSION = requests.Session()
-SESSION.headers.update({"User-Agent": "SimplePullbackBot/8.4"})
+SESSION.headers.update({"User-Agent": "SimplePullbackBot/8.4.2"})
 
 API_LOCK = threading.Lock()
 LAST_API_CALL = 0.0
@@ -271,14 +279,42 @@ def select_symbols(contracts=None, tickers=None):
         if price > 0 and volume >= MIN_QUOTE_VOLUME:
             ranked.append((symbol, volume))
 
+    ranked_sorted = sorted(ranked, key=lambda x: x[1], reverse=True)
     ranked_dict = dict(ranked)
-    selected = [s for s in PREFERRED if s in ranked_dict][:TOP_N]
-    for symbol, volume in sorted(ranked, key=lambda x: x[1], reverse=True):
-        if len(selected) >= TOP_N:
-            break
-        if symbol not in selected:
-            selected.append(symbol)
 
+    # 1) 5 Fixed Core Coins (BTC, ETH, XRP, DOGE, SOL)
+    core_selected = []
+    for slot in FIXED_CORE_SLOTS:
+        chosen = None
+        for candidate in slot:
+            if candidate in ranked_dict and candidate not in core_selected:
+                chosen = candidate
+                break
+        if chosen is None:
+            for candidate in slot:
+                if candidate in contract_map and candidate in ticker_map and candidate not in core_selected:
+                    chosen = candidate
+                    break
+        if chosen:
+            core_selected.append(chosen)
+
+    # 2) 5 High-Volume Coins (excluding already selected core coins)
+    high_vol_selected = []
+    for symbol, _volume in ranked_sorted:
+        if len(high_vol_selected) >= HIGH_VOL_COINS:
+            break
+        if symbol not in core_selected and symbol not in high_vol_selected:
+            high_vol_selected.append(symbol)
+
+    selected = (core_selected + high_vol_selected)[:TOP_N]
+    if len(selected) < TOP_N:
+        for symbol, _volume in ranked_sorted:
+            if len(selected) >= TOP_N:
+                break
+            if symbol not in selected:
+                selected.append(symbol)
+
+    log.info("Core(5): %s | HighVol(%d): %s", core_selected, len(high_vol_selected), high_vol_selected)
     return ([GOLD] if gold_ok else []) + selected
 
 
@@ -927,7 +963,7 @@ def is_in_direction_cooldown(cooldowns, symbol, side, now_ts):
 
 
 def main():
-    log.info("Running Simple Trend Pullback Bot v8.4 (15M Close + Balanced 1H Check + Guards)")
+    log.info("Running Simple Trend Pullback Bot v8.4.2 (5 Core + 5 High-Vol + Gold)")
     if not TOKEN or not CHAT_ID:
         log.warning("Telegram credentials not set (TOKEN=%s, CHAT_ID=%s)", bool(TOKEN), bool(CHAT_ID))
 
@@ -979,7 +1015,6 @@ def main():
 
             all_signals.extend(sigs)
 
-    # Prefer [ALIGNED] signals first when batch cap is enabled
     all_signals.sort(key=lambda s: (0 if "[ALIGNED]" in s.get("h1_trend", "") else 1, -s.get("volume_ratio15", 0.0)))
 
     side_symbols = {"LONG": [], "SHORT": []}

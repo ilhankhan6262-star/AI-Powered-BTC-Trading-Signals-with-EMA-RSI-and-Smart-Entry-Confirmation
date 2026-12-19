@@ -13,12 +13,10 @@ import numpy as np
 
 
 # ============================================================
-# SIMPLE TREND PULLBACK BOT v8.4.2
-# Balanced 1H Trend Tag + 15M Candle Close Strategy
-# + Counter-1H Risk Note + Clearer Duplicate/State Audit Logs
-# + MIN_VOLUME_RATIO=1.05 + BE_AFTER_TP1 Tracking
-# + Batch Correlation Cap/Note + MAX_SL_PCT Wide-SL Guard
-# + 5 Fixed Core Coins (BTC, ETH, XRP, DOGE, SOL) + 5 High-Volume + Gold
+# TRAP-AWARE TREND PULLBACK BOT v8.5.0
+# Sweep & Reclaim + Exhaustion Volume Cap + BTC Regime Guard
+# + Batch Cap Per Side + BE_AFTER_TP1 Tracking
+# + 5 Fixed Core Coins (BTC, ETH, XRP, DOGE, SOL) + 5 High-Vol + Gold
 # Bitget USDT-M Futures | ALERT ONLY
 # ============================================================
 
@@ -56,31 +54,36 @@ MAX_WORKERS = max(1, int(os.getenv("MAX_WORKERS", "2")))
 API_INTERVAL = float(os.getenv("API_MIN_INTERVAL", "0.35"))
 DIRECTION_COOLDOWN_SEC = int(os.getenv("DIRECTION_COOLDOWN_SEC", "5400"))
 ASTRO_COOLDOWN_SEC = int(os.getenv("ASTRO_COOLDOWN_SEC", str(24 * 3600)))
-BATCH_CAP_PER_SIDE = max(0, int(os.getenv("BATCH_CAP_PER_SIDE", "0")))  # 0 = warn only, >0 = hard cap per side/scan
+
+# Default 1 so correlated batches like DOGE+ETH+ANT don't all fire together
+BATCH_CAP_PER_SIDE = max(0, int(os.getenv("BATCH_CAP_PER_SIDE", "1")))
 
 TIMEOUT = 20
 RETRIES = 4
 
 
 # ============================================================
-# BALANCED STRATEGY PARAMETERS (15M CLOSE + BALANCED 1H TAG)
+# TRAP-AWARE STRATEGY PARAMETERS (15M CLOSE + 1H + BTC GUARD)
 # ============================================================
 
 REQUIRE_1H_TREND_STRICT = os.getenv("REQUIRE_1H_TREND_STRICT", "false").strip().lower() in ("1", "true", "yes")
 H1_REQUIRE_PRICE_SIDE = os.getenv("H1_REQUIRE_PRICE_SIDE", "false").strip().lower() in ("1", "true", "yes")
+BTC_TRAP_GUARD = os.getenv("BTC_TRAP_GUARD", "true").strip().lower() in ("1", "true", "yes")
+REQUIRE_SWEEP_RECLAIM = os.getenv("REQUIRE_SWEEP_RECLAIM", "true").strip().lower() in ("1", "true", "yes")
 
 PULLBACK_TOLERANCE_ATR = float(os.getenv("PULLBACK_TOLERANCE_ATR", "0.35"))
 MAX_CHASE_ATR = float(os.getenv("MAX_CHASE_ATR", "0.85"))
-MIN_EMA_SPREAD_PCT = float(os.getenv("MIN_EMA_SPREAD_PCT", "0.0025"))  # 0.25% light chop guard
+MIN_EMA_SPREAD_PCT = float(os.getenv("MIN_EMA_SPREAD_PCT", "0.0025"))
 SWING_LOOKBACK = max(3, int(os.getenv("SWING_LOOKBACK", "6")))
-MIN_BODY_RATIO = float(os.getenv("MIN_BODY_RATIO", "0.42"))
+MIN_BODY_RATIO = float(os.getenv("MIN_BODY_RATIO", "0.45"))
 MIN_VOLUME_RATIO = float(os.getenv("MIN_VOLUME_RATIO", "1.05"))
+MAX_VOLUME_RATIO = float(os.getenv("MAX_VOLUME_RATIO", "2.60"))  # blocks climax/exhaustion spikes like x4.21
 MAX_FUNDING_ABS = float(os.getenv("MAX_FUNDING_ABS", "0.0012"))
 
-SL_ATR_MULT = float(os.getenv("SL_ATR_MULT", "1.25"))
-MIN_SL_PCT = float(os.getenv("MIN_SL_PCT", "0.0030"))
+SL_ATR_MULT = float(os.getenv("SL_ATR_MULT", "1.35"))
+MIN_SL_PCT = float(os.getenv("MIN_SL_PCT", "0.0040"))
 GOLD_MIN_SL_PCT = float(os.getenv("GOLD_MIN_SL_PCT", "0.0015"))
-MAX_SL_PCT = float(os.getenv("MAX_SL_PCT", "0.0400"))       # 4.0% max SL guard
+MAX_SL_PCT = float(os.getenv("MAX_SL_PCT", "0.0400"))
 GOLD_MAX_SL_PCT = float(os.getenv("GOLD_MAX_SL_PCT", "0.0250"))
 RR_TP1 = float(os.getenv("RR_TP1", "1.2"))
 RR_TP2 = float(os.getenv("RR_TP2", "2.0"))
@@ -97,8 +100,6 @@ FIXED_CORE_SLOTS = [
     ("DOGEUSDT",),
     ("SOLUSDT",),
 ]
-
-PREFERRED = [slot[0] for slot in FIXED_CORE_SLOTS]
 
 EXCLUDED_BASES = {
     "USDT", "USDC", "BUSD", "FDUSD", "TUSD", "USDE", "DAI",
@@ -140,10 +141,10 @@ logging.basicConfig(
     format="%(asctime)s | %(levelname)s | %(message)s"
 )
 
-log = logging.getLogger("simple-pullback-bot")
+log = logging.getLogger("trap-pullback-bot")
 
 SESSION = requests.Session()
-SESSION.headers.update({"User-Agent": "SimplePullbackBot/8.4.2"})
+SESSION.headers.update({"User-Agent": "TrapPullbackBot/8.5.0"})
 
 API_LOCK = threading.Lock()
 LAST_API_CALL = 0.0
@@ -282,7 +283,6 @@ def select_symbols(contracts=None, tickers=None):
     ranked_sorted = sorted(ranked, key=lambda x: x[1], reverse=True)
     ranked_dict = dict(ranked)
 
-    # 1) 5 Fixed Core Coins (BTC, ETH, XRP, DOGE, SOL)
     core_selected = []
     for slot in FIXED_CORE_SLOTS:
         chosen = None
@@ -298,7 +298,6 @@ def select_symbols(contracts=None, tickers=None):
         if chosen:
             core_selected.append(chosen)
 
-    # 2) 5 High-Volume Coins (excluding already selected core coins)
     high_vol_selected = []
     for symbol, _volume in ranked_sorted:
         if len(high_vol_selected) >= HIGH_VOL_COINS:
@@ -319,7 +318,7 @@ def select_symbols(contracts=None, tickers=None):
 
 
 # ============================================================
-# INDICATORS & BALANCED TREND PULLBACK ENGINE (15M + 1H)
+# INDICATORS & TRAP-AWARE PULLBACK ENGINE (15M + 1H + BTC)
 # ============================================================
 
 def add_indicators(df):
@@ -389,12 +388,56 @@ def get_h1_trend(d1h):
     return "NEUTRAL", "1H Mixed/Neutral"
 
 
-def analyze_symbol_simple_pullback(symbol, d15, funding_rate, d1h=None):
+def get_btc_regime(d15_btc):
+    if d15_btc is None or len(d15_btc) < 210:
+        return "NEUTRAL"
+    c = d15_btc.iloc[-1]
+    prev = d15_btc.iloc[-2]
+    close = float(c.close)
+    ema21 = float(c.ema21)
+    ema50 = float(c.ema50)
+    ema200 = float(c.ema200)
+    prev_close = float(prev.close)
+
+    if ema50 > ema200 and close >= ema21 and close >= prev_close * 0.996:
+        return "BULLISH"
+    if ema50 < ema200 and close <= ema21 and close <= prev_close * 1.004:
+        return "BEARISH"
+    return "NEUTRAL"
+
+
+def has_sweep_and_reclaim(d15, side, ema21):
+    if len(d15) < SWING_LOOKBACK + 2:
+        return False, "No sweep data"
+    c = d15.iloc[-1]
+    prior = d15.iloc[-(SWING_LOOKBACK + 1):-1]
+
+    c_open = float(c.open)
+    c_close = float(c.close)
+    c_high = float(c.high)
+    c_low = float(c.low)
+
+    if side == "LONG":
+        prior_low = float(prior.low.min())
+        swept = c_low < prior_low
+        reclaimed = c_close > prior_low and c_close >= ema21 * 0.997 and c_close > c_open
+        return (swept and reclaimed), "Low sweep + reclaim above EMA21"
+    else:
+        prior_high = float(prior.high.max())
+        swept = c_high > prior_high
+        reclaimed = c_close < prior_high and c_close <= ema21 * 1.003 and c_close < c_open
+        return (swept and reclaimed), "High sweep + reclaim below EMA21"
+
+
+def analyze_symbol_simple_pullback(symbol, d15, funding_rate, d1h=None, btc_regime="NEUTRAL"):
     reasons = {
         "no_trend_or_pullback": 0,
         "flat_trend_chop_skip": 0,
         "chasing_entry_skip": 0,
         "weak_candle_or_volume": 0,
+        "exhaustion_volume_skip": 0,
+        "no_sweep_reclaim_skip": 0,
+        "btc_regime_mismatch_skip": 0,
         "extreme_funding_skip": 0,
         "h1_unavailable_skip": 0,
         "h1_trend_mismatch_skip": 0,
@@ -443,6 +486,16 @@ def analyze_symbol_simple_pullback(symbol, d15, funding_rate, d1h=None):
         reasons["no_trend_or_pullback"] += 1
         return [], reasons
 
+    if BTC_TRAP_GUARD and symbol not in ("BTCUSDT", GOLD):
+        if side == "LONG" and btc_regime == "BEARISH":
+            reasons["btc_regime_mismatch_skip"] += 1
+            log.info("SKIP (btc_bearish_guard) %s %s", symbol, side)
+            return [], reasons
+        if side == "SHORT" and btc_regime == "BULLISH":
+            reasons["btc_regime_mismatch_skip"] += 1
+            log.info("SKIP (btc_bullish_guard) %s %s", symbol, side)
+            return [], reasons
+
     h1_bias, h1_label = get_h1_trend(d1h)
     if REQUIRE_1H_TREND_STRICT:
         if h1_bias == "NEUTRAL":
@@ -477,19 +530,30 @@ def analyze_symbol_simple_pullback(symbol, d15, funding_rate, d1h=None):
         reasons["weak_candle_or_volume"] += 1
         return [], reasons
 
+    if vol_ratio > MAX_VOLUME_RATIO:
+        reasons["exhaustion_volume_skip"] += 1
+        log.info("SKIP (exhaustion_vol x%.2f > x%.2f) %s %s", vol_ratio, MAX_VOLUME_RATIO, symbol, side)
+        return [], reasons
+
+    sweep_ok, sweep_desc = has_sweep_and_reclaim(d15, side, ema21)
+    if REQUIRE_SWEEP_RECLAIM and not sweep_ok:
+        reasons["no_sweep_reclaim_skip"] += 1
+        log.info("SKIP (no_sweep_reclaim) %s %s", symbol, side)
+        return [], reasons
+
     min_pct = GOLD_MIN_SL_PCT if symbol == GOLD else MIN_SL_PCT
     max_pct = GOLD_MAX_SL_PCT if symbol == GOLD else MAX_SL_PCT
     risk = max(SL_ATR_MULT * atr, entry * min_pct)
 
     if side == "LONG":
-        sl = min(entry - risk, recent_low - 0.25 * atr)
+        sl = min(entry - risk, recent_low - 0.35 * atr)
         risk = max(entry - sl, entry * min_pct)
         sl = entry - risk
         tp1 = entry + RR_TP1 * risk
         tp2 = entry + RR_TP2 * risk
         trend_label = "Uptrend (EMA50 > EMA200)"
     else:
-        sl = max(entry + risk, recent_high + 0.25 * atr)
+        sl = max(entry + risk, recent_high + 0.35 * atr)
         risk = max(sl - entry, entry * min_pct)
         sl = entry + risk
         tp1 = entry - RR_TP1 * risk
@@ -507,6 +571,8 @@ def analyze_symbol_simple_pullback(symbol, d15, funding_rate, d1h=None):
         aligned = (side == "LONG" and h1_bias == "BULLISH") or (side == "SHORT" and h1_bias == "BEARISH")
         h1_tag = f"{h1_label} [ALIGNED]" if aligned else f"{h1_label} [COUNTER]"
 
+    trap_note = sweep_desc if sweep_ok else "Pullback confirmation"
+
     signal = {
         "engine": "SIMPLE_PULLBACK",
         "symbol": symbol,
@@ -523,7 +589,8 @@ def analyze_symbol_simple_pullback(symbol, d15, funding_rate, d1h=None):
         "ema21": ema21,
         "trend_label": trend_label,
         "h1_trend": h1_tag,
-        "confirmation": f"15M Close Pullback to EMA21 ({fmt(ema21)}) in {trend_label} | {h1_tag}",
+        "btc_regime": btc_regime,
+        "confirmation": f"{trap_note} | {trend_label} | {h1_tag}",
         "funding_rate": funding_rate,
     }
     return [signal], reasons
@@ -631,19 +698,18 @@ def build_astro_watch_message(watch, outlook=None):
         f"Coin: {watch['symbol']} ({watch['bias']} Bias)\n"
         f"Cycle Window: {watch['cycle_label']} ({watch['utc_str']})\n"
         f"Reference Price: {fmt(watch['current_price'])}\n"
-        f"7-Day (1 Hafta) Rough Est. Level: {fmt(watch['est_7d_level'])}\n"
+        f"7-Day Rough Est. Level: {fmt(watch['est_7d_level'])}\n"
         f"15-Day Rough Est. Level: {fmt(watch['est_15d_level'])}\n\n"
-        f"Note: Yeh sirf time/cycle observation aur rough volatility estimate hai; "
-        f"asli trades Simple Trend Pullback (15M Close + 1H Check) setup par hi depend karte hain."
+        f"Note: Sirf cycle observation hai; trade Trap-Aware Pullback setup par hi depend karta hai."
     )
     if not outlook:
         return base_msg
 
     return (
         f"{base_msg}\n\n"
-        f"🧭 AANE WALE WAQT KA OUTLOOK (ROUGH ESTIMATE)\n"
-        f"• Tech Structure: {outlook['tech_bias']}\n"
-        f"• 24H Volatility Band: {fmt(outlook['range_24h_low'])} – {fmt(outlook['range_24h_high'])}\n"
+        f"🧭 OUTLOOK (ROUGH ESTIMATE)\n"
+        f"• Tech: {outlook['tech_bias']}\n"
+        f"• 24H Band: {fmt(outlook['range_24h_low'])} – {fmt(outlook['range_24h_high'])}\n"
         f"• Alignment: {outlook['alignment_note']}\n"
         f"• Momentum: {outlook['momentum_note']}\n"
         f"• Funding: {outlook['funding_note']}"
@@ -801,20 +867,13 @@ def check_active_trades_for_break_even(symbol, candle_high, candle_low, close_pr
             history_changed = True
             if be_alerted:
                 alerts.append(
-                    f"↩️ BREAK-EVEN AFTER TP1 (REVERSAL CLOSED)!\n\n"
-                    f"Coin: {symbol} ({side} | Simple Pullback)\n"
-                    f"Entry / BE Level: {fmt(entry)}\n"
-                    f"Current Price: {fmt(close_price)}\n\n"
-                    f"👉 TP1 ke baad trade reverse hua aur break-even par close ho gaya."
+                    f"↩️ BREAK-EVEN AFTER TP1 (REVERSAL CLOSED)\n"
+                    f"{symbol} {side} | Entry/BE: {fmt(entry)} | Now: {fmt(close_price)}"
                 )
             else:
                 alerts.append(
-                    f"🛑 STOP LOSS HIT ALERT!\n\n"
-                    f"Coin: {symbol} ({side} | Simple Pullback)\n"
-                    f"Entry Price was: {fmt(entry)}\n"
-                    f"Stop Loss Level: {fmt(sl)}\n"
-                    f"Current Price: {fmt(close_price)}\n\n"
-                    f"👉 Trade closed cleanly. Next clean 15M pullback ka intezar karein."
+                    f"🛑 STOP LOSS HIT\n"
+                    f"{symbol} {side} | Entry: {fmt(entry)} | SL: {fmt(sl)} | Now: {fmt(close_price)}"
                 )
             continue
 
@@ -824,12 +883,8 @@ def check_active_trades_for_break_even(symbol, candle_high, candle_low, close_pr
             record_trade_outcome(history, trade, "TP2", tp2)
             history_changed = True
             alerts.append(
-                f"🏆 TAKE-PROFIT 2 (FINAL TARGET) HIT!\n\n"
-                f"Coin: {symbol} ({side} | Simple Pullback)\n"
-                f"Entry Price was: {fmt(entry)}\n"
-                f"TP2 Target: {fmt(tp2)}\n"
-                f"Current Price: {fmt(close_price)}\n\n"
-                f"👉 Final target achieved! Trade cycle complete."
+                f"🏆 TP2 HIT\n"
+                f"{symbol} {side} | Entry: {fmt(entry)} | TP2: {fmt(tp2)} | Now: {fmt(close_price)}"
             )
             continue
 
@@ -844,11 +899,8 @@ def check_active_trades_for_break_even(symbol, candle_high, candle_low, close_pr
             record_trade_outcome(history, trade, "TP1", tp1)
             history_changed = True
             alerts.append(
-                f"🔔 BREAK-EVEN / TAKE-PROFIT 1 ALERT!\n\n"
-                f"Coin: {symbol} ({side} | Simple Pullback)\n"
-                f"Entry Price was: {fmt(entry)}\n"
-                f"TP1 Target: {fmt(tp1)} (Current: {fmt(close_price)})\n\n"
-                f"👉 Action: Partial profit book karein aur SL ko Entry ({fmt(entry)}) par shift kar dein. Baaki hissa TP2 tak ride karein."
+                f"🔔 TP1 HIT — MOVE SL TO BE\n"
+                f"{symbol} {side} | Entry: {fmt(entry)} | TP1: {fmt(tp1)} | Now: {fmt(close_price)}"
             )
 
     return alerts, changed, history_changed
@@ -866,32 +918,24 @@ def build_signal_message(signal, batch_peers=None):
     tp2_pct = (abs(tp2 - entry) / entry * 100.0) if entry > 0 else 0.0
 
     h1_trend = signal.get("h1_trend", "1H Unverified")
+    btc_regime = signal.get("btc_regime", "NEUTRAL")
     is_counter = "[COUNTER]" in h1_trend
-    risk_note = (
-        "Risk Note (COUNTER 1H): Low size rakhein, TP1 par heavy partial book karein aur SL break-even par shift karein."
-        if is_counter
-        else "Risk Note: TP1 par partial profit + break-even SL aur position size strictly manage karein."
-    )
 
-    batch_note = ""
+    risk_line = (
+        "Counter-1H: kam size, TP1 par heavy book + SL BE."
+        if is_counter
+        else "TP1 par partial book + SL BE par shift."
+    )
     if batch_peers:
-        peers_str = ", ".join(batch_peers)
-        batch_note = f"\nBatch Note: Same scan mein {signal['side']} correlated peers bhi hain ({peers_str}) — total exposure split rakhein."
+        risk_line += f" Peers: {', '.join(batch_peers)}."
 
     return (
-        f"🎯 SIMPLE TREND PULLBACK SIGNAL (15M CLOSE)\n\n"
-        f"Coin: {signal['symbol']} ({side_icon})\n"
-        f"Trend: {signal['trend_label']}\n"
-        f"1H Filter: {h1_trend}\n"
-        f"EMA21 Pullback Level: {fmt(signal['ema21'])}\n\n"
-        f"Entry (15M Close): {fmt(entry)}\n"
-        f"Stop Loss: {fmt(sl)} (-{sl_pct:.2f}% Risk)\n"
-        f"TP1 (1:1.2R): {fmt(tp1)} (+{tp1_pct:.2f}%)\n"
-        f"TP2 (1:2.0R): {fmt(tp2)} (+{tp2_pct:.2f}%)\n\n"
-        f"Volume Ratio (15M): x{signal['volume_ratio15']:.2f} | RSI (14): {signal['rsi15']:.1f}\n"
-        f"Funding Rate: {signal['funding_rate']*100:.4f}%\n"
-        f"Setup: {signal['confirmation']}\n\n"
-        f"{risk_note}{batch_note}"
+        f"🎯 {signal['symbol']} {side_icon} (15M TRAP-RECLAIM)\n"
+        f"Entry: {fmt(entry)} | SL: {fmt(sl)} (-{sl_pct:.2f}%)\n"
+        f"TP1: {fmt(tp1)} (+{tp1_pct:.2f}%) | TP2: {fmt(tp2)} (+{tp2_pct:.2f}%)\n"
+        f"EMA21: {fmt(signal['ema21'])} | Vol: x{signal['volume_ratio15']:.2f} | RSI: {signal['rsi15']:.1f}\n"
+        f"1H: {h1_trend} | BTC: {btc_regime} | FR: {signal['funding_rate']*100:.4f}%\n"
+        f"Note: {risk_line}"
     )
 
 
@@ -912,31 +956,24 @@ def send_telegram(message):
         return False
 
 
-def process_symbol(symbol, funding_map):
+def fetch_symbol_data(symbol):
+    d15 = fetch_candles(symbol, "15m", limit=CANDLE_LIMIT, min_rows=210)
+    d1h = None
     try:
-        d15 = fetch_candles(symbol, "15m", limit=CANDLE_LIMIT, min_rows=210)
-        d1h = None
-        try:
-            d1h = fetch_candles(symbol, "1H", limit=H1_CANDLE_LIMIT, min_rows=205)
-        except Exception as h1_exc:
-            log.warning("1H fetch failed for %s: %s", symbol, h1_exc)
-
-        fr = funding_map.get(symbol, 0.0)
-        signals, reasons = analyze_symbol_simple_pullback(symbol, d15, fr, d1h=d1h)
-        c15 = d15.iloc[-1]
-        price_info = {
-            "high": float(c15.high),
-            "low": float(c15.low),
-            "close": float(c15.close),
-            "atr15": float(c15.atr),
-            "ema50": float(c15.ema50),
-            "ema200": float(c15.ema200),
-            "rsi": float(c15.rsi),
-        }
-        return symbol, signals, reasons, price_info
-    except Exception as exc:
-        log.warning("Failed processing %s: %s", symbol, exc)
-        return symbol, [], {}, {"high": 0.0, "low": 0.0, "close": 0.0, "atr15": 0.0}
+        d1h = fetch_candles(symbol, "1H", limit=H1_CANDLE_LIMIT, min_rows=205)
+    except Exception as h1_exc:
+        log.warning("1H fetch failed for %s: %s", symbol, h1_exc)
+    c15 = d15.iloc[-1]
+    price_info = {
+        "high": float(c15.high),
+        "low": float(c15.low),
+        "close": float(c15.close),
+        "atr15": float(c15.atr),
+        "ema50": float(c15.ema50),
+        "ema200": float(c15.ema200),
+        "rsi": float(c15.rsi),
+    }
+    return symbol, d15, d1h, price_info
 
 
 def register_active_trade(active_trades, signal):
@@ -963,7 +1000,7 @@ def is_in_direction_cooldown(cooldowns, symbol, side, now_ts):
 
 
 def main():
-    log.info("Running Simple Trend Pullback Bot v8.4.2 (5 Core + 5 High-Vol + Gold)")
+    log.info("Running Trap-Aware Trend Pullback Bot v8.5.0")
     if not TOKEN or not CHAT_ID:
         log.warning("Telegram credentials not set (TOKEN=%s, CHAT_ID=%s)", bool(TOKEN), bool(CHAT_ID))
 
@@ -984,38 +1021,63 @@ def main():
         dir_cooldowns = {}
 
     now_ts = int(time.time())
-    all_signals = []
-    total_reasons = {}
+    candle_cache = {}
     latest_price_map = {}
 
     with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
-        futures = {pool.submit(process_symbol, s, funding_map): s for s in symbols}
+        futures = {pool.submit(fetch_symbol_data, s): s for s in symbols}
         for f in as_completed(futures):
-            symbol, sigs, reasons, price_info = f.result()
-            latest_price_map[symbol] = price_info
+            sym = futures[f]
+            try:
+                symbol, d15, d1h, price_info = f.result()
+                candle_cache[symbol] = (d15, d1h)
+                latest_price_map[symbol] = price_info
+            except Exception as exc:
+                log.warning("Failed fetching %s: %s", sym, exc)
+                latest_price_map[sym] = {"high": 0.0, "low": 0.0, "close": 0.0, "atr15": 0.0}
 
-            for k, v in reasons.items():
-                total_reasons[k] = total_reasons.get(k, 0) + v
+    btc_regime = "NEUTRAL"
+    if "BTCUSDT" in candle_cache:
+        btc_regime = get_btc_regime(candle_cache["BTCUSDT"][0])
+    log.info("BTC 15M Regime: %s", btc_regime)
 
-            close_p = float(price_info.get("close", 0.0) or 0.0)
-            high_p = float(price_info.get("high", close_p) or close_p)
-            low_p = float(price_info.get("low", close_p) or close_p)
+    all_signals = []
+    total_reasons = {}
 
-            if close_p > 0:
-                be_alerts, trades_changed, hist_changed = check_active_trades_for_break_even(
-                    symbol, high_p, low_p, close_p, active_trades, trade_history
-                )
-                for alert in be_alerts:
-                    if send_telegram(alert):
-                        trades_changed = True
-                if trades_changed:
-                    save_state(active_trades, ACTIVE_TRADES_FILE)
-                if hist_changed:
-                    save_state(trade_history, TRADE_HISTORY_FILE)
+    for symbol in symbols:
+        price_info = latest_price_map.get(symbol, {})
+        close_p = float(price_info.get("close", 0.0) or 0.0)
+        high_p = float(price_info.get("high", close_p) or close_p)
+        low_p = float(price_info.get("low", close_p) or close_p)
 
-            all_signals.extend(sigs)
+        if close_p > 0:
+            be_alerts, trades_changed, hist_changed = check_active_trades_for_break_even(
+                symbol, high_p, low_p, close_p, active_trades, trade_history
+            )
+            for alert in be_alerts:
+                if send_telegram(alert):
+                    trades_changed = True
+            if trades_changed:
+                save_state(active_trades, ACTIVE_TRADES_FILE)
+            if hist_changed:
+                save_state(trade_history, TRADE_HISTORY_FILE)
 
-    all_signals.sort(key=lambda s: (0 if "[ALIGNED]" in s.get("h1_trend", "") else 1, -s.get("volume_ratio15", 0.0)))
+        if symbol not in candle_cache:
+            continue
+        d15, d1h = candle_cache[symbol]
+        fr = funding_map.get(symbol, 0.0)
+        sigs, reasons = analyze_symbol_simple_pullback(symbol, d15, fr, d1h=d1h, btc_regime=btc_regime)
+        for k, v in reasons.items():
+            total_reasons[k] = total_reasons.get(k, 0) + v
+        all_signals.extend(sigs)
+
+    all_signals.sort(
+        key=lambda s: (
+            0 if "[ALIGNED]" in s.get("h1_trend", "") else 1,
+            0 if s.get("symbol") == "BTCUSDT" else 1,
+            -s.get("volume_ratio15", 0.0),
+        )
+    )
 
     side_symbols = {"LONG": [], "SHORT": []}
     for s in all_signals:
@@ -1062,28 +1124,21 @@ def main():
             active_trades["_direction_cooldowns"] = dir_cooldowns
             save_state(active_trades, ACTIVE_TRADES_FILE)
             log.info(
-                "SIMPLE_PULLBACK Signal dispatched -> %s %s | 1H=%s | Entry=%s SL=%s TP1=%s TP2=%s RSI=%.1f Vol=x%.2f",
-                sym, side, signal.get("h1_trend", "1H Unverified"),
-                fmt(signal["entry"]), fmt(signal["sl"]),
-                fmt(signal["tp1"]), fmt(signal["tp2"]),
-                signal["rsi15"], signal["volume_ratio15"],
+                "SIGNAL -> %s %s | 1H=%s | BTC=%s | Entry=%s SL=%s TP1=%s TP2=%s",
+                sym, side, signal.get("h1_trend", "1H Unverified"), btc_regime,
+                fmt(signal["entry"]), fmt(signal["sl"]), fmt(signal["tp1"]), fmt(signal["tp2"]),
             )
         elif cooldown_changed:
             active_trades["_direction_cooldowns"] = dir_cooldowns
             save_state(active_trades, ACTIVE_TRADES_FILE)
 
     astro_sent = run_astro_watch_check(symbols, latest_price_map, now_ts, funding_map=funding_map)
-    log.info("Astro & forward outlook check completed. Sent=%d [Observation Only]", astro_sent)
+    log.info("Astro check completed. Sent=%d [Observation Only]", astro_sent)
 
     active_skips = {k: v for k, v in total_reasons.items() if v > 0}
     log.info(
-        "Simple Pullback scan completed. Matches=%d, Telegram sent=%d, Skipped(dup=%d, cd=%d, batch=%d) | Skips=%s",
-        len(all_signals),
-        sent_count,
-        skipped_dup,
-        skipped_cd,
-        skipped_batch,
-        active_skips,
+        "Scan completed. Matches=%d, Sent=%d, Skipped(dup=%d, cd=%d, batch=%d) | Skips=%s",
+        len(all_signals), sent_count, skipped_dup, skipped_cd, skipped_batch, active_skips,
     )
     log.info("Engine performance summary -> %s", summarize_history_by_engine(trade_history))
 

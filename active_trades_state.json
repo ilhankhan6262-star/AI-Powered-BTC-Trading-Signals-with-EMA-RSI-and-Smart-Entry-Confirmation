@@ -168,16 +168,6 @@
     "tp2": 0.07720630261862657,
     "be_alerted": false
   },
-  "SIMPLE_PULLBACK:ZECUSDT:LONG:1797650100000": {
-    "symbol": "ZECUSDT",
-    "engine": "SIMPLE_PULLBACK",
-    "side": "LONG",
-    "entry": 679.65,
-    "sl": 679.65,
-    "tp1": 689.1887640497426,
-    "tp2": 695.5479400829043,
-    "be_alerted": true
-  },
   "SIMPLE_PULLBACK:HYPEUSDT:LONG:1797663600000": {
     "symbol": "HYPEUSDT",
     "engine": "SIMPLE_PULLBACK",
@@ -186,16 +176,6 @@
     "sl": 65.73626392744302,
     "tp1": 67.18328328706839,
     "tp2": 67.70947214511398,
-    "be_alerted": false
-  },
-  "SIMPLE_PULLBACK:ZECUSDT:LONG:1797669000000": {
-    "symbol": "ZECUSDT",
-    "engine": "SIMPLE_PULLBACK",
-    "side": "LONG",
-    "entry": 685.86,
-    "sl": 679.9478017101134,
-    "tp1": 692.954637947864,
-    "tp2": 697.6843965797733,
     "be_alerted": false
   }
 }

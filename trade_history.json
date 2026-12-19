@@ -574,5 +574,23 @@
     "entry": 60.076,
     "exit": 60.53958561664483,
     "outcome": "TP1"
+  },
+  {
+    "ts": 1797700544,
+    "symbol": "ETHUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "LONG",
+    "entry": 1562.43,
+    "exit": 1550.575938092384,
+    "outcome": "SL"
+  },
+  {
+    "ts": 1797700546,
+    "symbol": "SOLUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "LONG",
+    "entry": 60.076,
+    "exit": 60.076,
+    "outcome": "BE_AFTER_TP1"
   }
 ]

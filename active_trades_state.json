@@ -179,16 +179,6 @@
     "tp2": 0.8066058213357148,
     "be_alerted": false
   },
-  "SIMPLE_PULLBACK:SOLUSDT:LONG:1797678900000": {
-    "symbol": "SOLUSDT",
-    "engine": "SIMPLE_PULLBACK",
-    "side": "LONG",
-    "entry": 60.076,
-    "sl": 60.076,
-    "tp1": 60.53958561664483,
-    "tp2": 60.84864269440805,
-    "be_alerted": true
-  },
   "SIMPLE_PULLBACK:LISTAUSDT:LONG:1797678900000": {
     "symbol": "LISTAUSDT",
     "engine": "SIMPLE_PULLBACK",
@@ -207,16 +197,6 @@
     "sl": 0.04969416552817804,
     "tp1": 0.05054300136618635,
     "tp2": 0.050851668943643916,
-    "be_alerted": false
-  },
-  "SIMPLE_PULLBACK:ETHUSDT:LONG:1797687900000": {
-    "symbol": "ETHUSDT",
-    "engine": "SIMPLE_PULLBACK",
-    "side": "LONG",
-    "entry": 1562.43,
-    "sl": 1550.575938092384,
-    "tp1": 1576.6548742891393,
-    "tp2": 1586.1381238152323,
     "be_alerted": false
   },
   "SIMPLE_PULLBACK:XRPUSDT:LONG:1797689700000": {

@@ -13,16 +13,11 @@ import numpy as np
 
 
 # ============================================================
-# SIMPLE TREND PULLBACK BOT v8.3.1
+# SIMPLE TREND PULLBACK BOT v8.4
 # Balanced 1H Trend Tag + 15M Candle Close Strategy
 # + Counter-1H Risk Note + Clearer Duplicate/State Audit Logs
-# + Astro & Forward Outlook:
-# 1. 1H Trend Check (Soft/Balanced): EMA(50) vs EMA(200) tag
-# 2. 15M Trend Filter: EMA(50) vs EMA(200) + anti-flat chop guard
-# 3. Pullback Zone: Touch/dip near EMA(21) with RSI(14) + anti-chase
-# 4. Confirmation: Strong trend-aligned 15M candle close + volume
-# 5. Risk Management: ATR + swing-aware SL, TP1 (1.2R), TP2 (2.0R)
-# + Observation-Only ASTRO & FORWARD OUTLOOK (7D + 15D Estimate)
+# + MIN_VOLUME_RATIO=1.05 + BE_AFTER_TP1 Tracking
+# + Batch Correlation Cap/Note + MAX_SL_PCT Wide-SL Guard
 # Bitget USDT-M Futures | ALERT ONLY
 # ============================================================
 
@@ -58,6 +53,7 @@ MAX_WORKERS = max(1, int(os.getenv("MAX_WORKERS", "2")))
 API_INTERVAL = float(os.getenv("API_MIN_INTERVAL", "0.35"))
 DIRECTION_COOLDOWN_SEC = int(os.getenv("DIRECTION_COOLDOWN_SEC", "5400"))
 ASTRO_COOLDOWN_SEC = int(os.getenv("ASTRO_COOLDOWN_SEC", str(24 * 3600)))
+BATCH_CAP_PER_SIDE = max(0, int(os.getenv("BATCH_CAP_PER_SIDE", "0")))  # 0 = warn only, >0 = hard cap per side/scan
 
 TIMEOUT = 20
 RETRIES = 4
@@ -75,12 +71,14 @@ MAX_CHASE_ATR = float(os.getenv("MAX_CHASE_ATR", "0.85"))
 MIN_EMA_SPREAD_PCT = float(os.getenv("MIN_EMA_SPREAD_PCT", "0.0025"))  # 0.25% light chop guard
 SWING_LOOKBACK = max(3, int(os.getenv("SWING_LOOKBACK", "6")))
 MIN_BODY_RATIO = float(os.getenv("MIN_BODY_RATIO", "0.42"))
-MIN_VOLUME_RATIO = float(os.getenv("MIN_VOLUME_RATIO", "0.95"))
+MIN_VOLUME_RATIO = float(os.getenv("MIN_VOLUME_RATIO", "1.05"))
 MAX_FUNDING_ABS = float(os.getenv("MAX_FUNDING_ABS", "0.0012"))
 
 SL_ATR_MULT = float(os.getenv("SL_ATR_MULT", "1.25"))
 MIN_SL_PCT = float(os.getenv("MIN_SL_PCT", "0.0030"))
 GOLD_MIN_SL_PCT = float(os.getenv("GOLD_MIN_SL_PCT", "0.0015"))
+MAX_SL_PCT = float(os.getenv("MAX_SL_PCT", "0.0400"))       # 4.0% max SL guard
+GOLD_MAX_SL_PCT = float(os.getenv("GOLD_MAX_SL_PCT", "0.0250"))
 RR_TP1 = float(os.getenv("RR_TP1", "1.2"))
 RR_TP2 = float(os.getenv("RR_TP2", "2.0"))
 
@@ -137,7 +135,7 @@ logging.basicConfig(
 log = logging.getLogger("simple-pullback-bot")
 
 SESSION = requests.Session()
-SESSION.headers.update({"User-Agent": "SimplePullbackBot/8.3.1"})
+SESSION.headers.update({"User-Agent": "SimplePullbackBot/8.4"})
 
 API_LOCK = threading.Lock()
 LAST_API_CALL = 0.0
@@ -340,9 +338,6 @@ def fetch_candles(symbol, granularity, limit=CANDLE_LIMIT, min_rows=210):
 
 
 def get_h1_trend(d1h):
-    """
-    Returns ('BULLISH' | 'BEARISH' | 'NEUTRAL', label) from closed 1H candles.
-    """
     if d1h is None or len(d1h) < 205:
         return "NEUTRAL", "1H Unverified"
 
@@ -359,10 +354,6 @@ def get_h1_trend(d1h):
 
 
 def analyze_symbol_simple_pullback(symbol, d15, funding_rate, d1h=None):
-    """
-    Balanced trend-following pullback strategy on 15M candle close
-    with balanced 1H trend tag (optional strict block via env).
-    """
     reasons = {
         "no_trend_or_pullback": 0,
         "flat_trend_chop_skip": 0,
@@ -371,6 +362,7 @@ def analyze_symbol_simple_pullback(symbol, d15, funding_rate, d1h=None):
         "extreme_funding_skip": 0,
         "h1_unavailable_skip": 0,
         "h1_trend_mismatch_skip": 0,
+        "wide_sl_skip": 0,
     }
 
     c15 = d15.iloc[-1]
@@ -391,7 +383,6 @@ def analyze_symbol_simple_pullback(symbol, d15, funding_rate, d1h=None):
 
     side = None
 
-    # Uptrend pullback -> Bullish 15M candle close
     if (
         ema50 > ema200
         and entry > ema50
@@ -402,7 +393,6 @@ def analyze_symbol_simple_pullback(symbol, d15, funding_rate, d1h=None):
     ):
         side = "LONG"
 
-    # Downtrend pullback -> Bearish 15M candle close
     elif (
         ema50 < ema200
         and entry < ema50
@@ -417,7 +407,6 @@ def analyze_symbol_simple_pullback(symbol, d15, funding_rate, d1h=None):
         reasons["no_trend_or_pullback"] += 1
         return [], reasons
 
-    # Balanced 1H trend gate (signals block nahi honge jab tak strict mode ON na ho)
     h1_bias, h1_label = get_h1_trend(d1h)
     if REQUIRE_1H_TREND_STRICT:
         if h1_bias == "NEUTRAL":
@@ -430,12 +419,10 @@ def analyze_symbol_simple_pullback(symbol, d15, funding_rate, d1h=None):
             reasons["h1_trend_mismatch_skip"] += 1
             return [], reasons
 
-    # Light chop filter: skip only when EMA50 and EMA200 are practically flat/overlapping
     if ema_spread_pct < MIN_EMA_SPREAD_PCT:
         reasons["flat_trend_chop_skip"] += 1
         return [], reasons
 
-    # Anti-chase guard: avoid late entries too far away from EMA21
     if side == "LONG" and entry > ema21 + MAX_CHASE_ATR * atr:
         reasons["chasing_entry_skip"] += 1
         return [], reasons
@@ -455,6 +442,7 @@ def analyze_symbol_simple_pullback(symbol, d15, funding_rate, d1h=None):
         return [], reasons
 
     min_pct = GOLD_MIN_SL_PCT if symbol == GOLD else MIN_SL_PCT
+    max_pct = GOLD_MAX_SL_PCT if symbol == GOLD else MAX_SL_PCT
     risk = max(SL_ATR_MULT * atr, entry * min_pct)
 
     if side == "LONG":
@@ -471,6 +459,12 @@ def analyze_symbol_simple_pullback(symbol, d15, funding_rate, d1h=None):
         tp1 = entry - RR_TP1 * risk
         tp2 = entry - RR_TP2 * risk
         trend_label = "Downtrend (EMA50 < EMA200)"
+
+    sl_pct = (risk / entry) if entry > 0 else 0.0
+    if sl_pct > max_pct:
+        reasons["wide_sl_skip"] += 1
+        log.info("SKIP (wide_sl %.2f%% > %.2f%%) %s %s", sl_pct * 100, max_pct * 100, symbol, side)
+        return [], reasons
 
     h1_tag = h1_label
     if h1_bias != "NEUTRAL":
@@ -665,7 +659,7 @@ def run_astro_watch_check(symbols, price_map, now_ts, funding_map=None):
 
 
 # ============================================================
-# STATE, TP1/TP2/SL TRACKER, HISTORY & TELEGRAM DISPATCH
+# STATE, TP1/TP2/BE_AFTER_TP1/SL TRACKER, HISTORY & TELEGRAM
 # ============================================================
 
 def load_state(path, default_type=dict):
@@ -720,12 +714,12 @@ def summarize_history_by_engine(history):
     for item in history:
         eng = str(item.get("engine", "SIMPLE_PULLBACK"))
         out = str(item.get("outcome", ""))
-        row = stats.setdefault(eng, {"TP1": 0, "TP2": 0, "SL": 0})
+        row = stats.setdefault(eng, {"TP1": 0, "TP2": 0, "BE_AFTER_TP1": 0, "SL": 0})
         if out in row:
             row[out] += 1
     parts = []
     for eng, c in sorted(stats.items()):
-        parts.append(f"{eng}[TP1:{c['TP1']} TP2:{c['TP2']} SL:{c['SL']}]")
+        parts.append(f"{eng}[TP1:{c['TP1']} TP2:{c['TP2']} BE_AFTER_TP1:{c['BE_AFTER_TP1']} SL:{c['SL']}]")
     return " | ".join(parts)
 
 
@@ -766,16 +760,26 @@ def check_active_trades_for_break_even(symbol, candle_high, candle_low, close_pr
         if hit_sl:
             del active_trades_state[key]
             changed = True
-            record_trade_outcome(history, trade, "SL", sl if sl > 0 else close_price)
+            outcome = "BE_AFTER_TP1" if be_alerted else "SL"
+            record_trade_outcome(history, trade, outcome, sl if sl > 0 else close_price)
             history_changed = True
-            alerts.append(
-                f"🛑 STOP LOSS HIT ALERT!\n\n"
-                f"Coin: {symbol} ({side} | Simple Pullback)\n"
-                f"Entry Price was: {fmt(entry)}\n"
-                f"Stop Loss Level: {fmt(sl)}\n"
-                f"Current Price: {fmt(close_price)}\n\n"
-                f"👉 Trade closed cleanly. Next clean 15M pullback ka intezar karein."
-            )
+            if be_alerted:
+                alerts.append(
+                    f"↩️ BREAK-EVEN AFTER TP1 (REVERSAL CLOSED)!\n\n"
+                    f"Coin: {symbol} ({side} | Simple Pullback)\n"
+                    f"Entry / BE Level: {fmt(entry)}\n"
+                    f"Current Price: {fmt(close_price)}\n\n"
+                    f"👉 TP1 ke baad trade reverse hua aur break-even par close ho gaya."
+                )
+            else:
+                alerts.append(
+                    f"🛑 STOP LOSS HIT ALERT!\n\n"
+                    f"Coin: {symbol} ({side} | Simple Pullback)\n"
+                    f"Entry Price was: {fmt(entry)}\n"
+                    f"Stop Loss Level: {fmt(sl)}\n"
+                    f"Current Price: {fmt(close_price)}\n\n"
+                    f"👉 Trade closed cleanly. Next clean 15M pullback ka intezar karein."
+                )
             continue
 
         if hit_tp2:
@@ -814,7 +818,7 @@ def check_active_trades_for_break_even(symbol, candle_high, candle_low, close_pr
     return alerts, changed, history_changed
 
 
-def build_signal_message(signal):
+def build_signal_message(signal, batch_peers=None):
     side_icon = "🟢 LONG" if signal["side"] == "LONG" else "🔴 SHORT"
     entry = float(signal["entry"])
     sl = float(signal["sl"])
@@ -833,6 +837,11 @@ def build_signal_message(signal):
         else "Risk Note: TP1 par partial profit + break-even SL aur position size strictly manage karein."
     )
 
+    batch_note = ""
+    if batch_peers:
+        peers_str = ", ".join(batch_peers)
+        batch_note = f"\nBatch Note: Same scan mein {signal['side']} correlated peers bhi hain ({peers_str}) — total exposure split rakhein."
+
     return (
         f"🎯 SIMPLE TREND PULLBACK SIGNAL (15M CLOSE)\n\n"
         f"Coin: {signal['symbol']} ({side_icon})\n"
@@ -846,7 +855,7 @@ def build_signal_message(signal):
         f"Volume Ratio (15M): x{signal['volume_ratio15']:.2f} | RSI (14): {signal['rsi15']:.1f}\n"
         f"Funding Rate: {signal['funding_rate']*100:.4f}%\n"
         f"Setup: {signal['confirmation']}\n\n"
-        f"{risk_note}"
+        f"{risk_note}{batch_note}"
     )
 
 
@@ -918,7 +927,7 @@ def is_in_direction_cooldown(cooldowns, symbol, side, now_ts):
 
 
 def main():
-    log.info("Running Simple Trend Pullback Bot v8.3.1 (15M Close + Balanced 1H Check)")
+    log.info("Running Simple Trend Pullback Bot v8.4 (15M Close + Balanced 1H Check + Guards)")
     if not TOKEN or not CHAT_ID:
         log.warning("Telegram credentials not set (TOKEN=%s, CHAT_ID=%s)", bool(TOKEN), bool(CHAT_ID))
 
@@ -970,9 +979,18 @@ def main():
 
             all_signals.extend(sigs)
 
+    # Prefer [ALIGNED] signals first when batch cap is enabled
+    all_signals.sort(key=lambda s: (0 if "[ALIGNED]" in s.get("h1_trend", "") else 1, -s.get("volume_ratio15", 0.0)))
+
+    side_symbols = {"LONG": [], "SHORT": []}
+    for s in all_signals:
+        side_symbols.setdefault(s["side"], []).append(s["symbol"])
+
     sent_count = 0
     skipped_dup = 0
     skipped_cd = 0
+    skipped_batch = 0
+    sent_per_side = {"LONG": 0, "SHORT": 0}
     cooldown_changed = False
 
     for signal in all_signals:
@@ -992,8 +1010,15 @@ def main():
             log.info("SKIP (cooldown %ds left) SIMPLE_PULLBACK %s %s", rem_sec, sym, side)
             continue
 
-        if send_telegram(build_signal_message(signal)):
+        if BATCH_CAP_PER_SIDE > 0 and sent_per_side.get(side, 0) >= BATCH_CAP_PER_SIDE:
+            skipped_batch += 1
+            log.info("SKIP (batch_cap=%d) SIMPLE_PULLBACK %s %s", BATCH_CAP_PER_SIDE, sym, side)
+            continue
+
+        peers = [p for p in side_symbols.get(side, []) if p != sym]
+        if send_telegram(build_signal_message(signal, batch_peers=peers)):
             sent_count += 1
+            sent_per_side[side] = sent_per_side.get(side, 0) + 1
             bot_state[key] = ts
             save_state(bot_state, STATE_FILE)
             dir_cooldowns[f"SIMPLE_PULLBACK:{sym}:{side}"] = now_ts
@@ -1017,11 +1042,12 @@ def main():
 
     active_skips = {k: v for k, v in total_reasons.items() if v > 0}
     log.info(
-        "Simple Pullback scan completed. Matches=%d, Telegram sent=%d, Skipped(dup=%d, cd=%d) | Skips=%s",
+        "Simple Pullback scan completed. Matches=%d, Telegram sent=%d, Skipped(dup=%d, cd=%d, batch=%d) | Skips=%s",
         len(all_signals),
         sent_count,
         skipped_dup,
         skipped_cd,
+        skipped_batch,
         active_skips,
     )
     log.info("Engine performance summary -> %s", summarize_history_by_engine(trade_history))

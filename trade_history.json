@@ -511,5 +511,14 @@
     "entry": 0.7732,
     "exit": 0.7802427969875684,
     "outcome": "TP1"
+  },
+  {
+    "ts": 1797642943,
+    "symbol": "BTCUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "LONG",
+    "entry": 45804.1,
+    "exit": 46418.35698613822,
+    "outcome": "TP2"
   }
 ]

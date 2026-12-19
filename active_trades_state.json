@@ -168,16 +168,6 @@
     "tp2": 0.07720630261862657,
     "be_alerted": false
   },
-  "SIMPLE_PULLBACK:BTCUSDT:LONG:1797638400000": {
-    "symbol": "BTCUSDT",
-    "engine": "SIMPLE_PULLBACK",
-    "side": "LONG",
-    "entry": 45804.1,
-    "sl": 45804.1,
-    "tp1": 46172.65419168293,
-    "tp2": 46418.35698613822,
-    "be_alerted": true
-  },
   "SIMPLE_PULLBACK:XRPUSDT:LONG:1797638400000": {
     "symbol": "XRPUSDT",
     "engine": "SIMPLE_PULLBACK",

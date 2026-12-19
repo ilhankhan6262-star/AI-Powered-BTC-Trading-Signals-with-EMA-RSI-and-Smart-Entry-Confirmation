@@ -173,19 +173,19 @@
     "engine": "SIMPLE_PULLBACK",
     "side": "LONG",
     "entry": 45804.1,
-    "sl": 45496.97150693089,
+    "sl": 45804.1,
     "tp1": 46172.65419168293,
     "tp2": 46418.35698613822,
-    "be_alerted": false
+    "be_alerted": true
   },
   "SIMPLE_PULLBACK:XRPUSDT:LONG:1797638400000": {
     "symbol": "XRPUSDT",
     "engine": "SIMPLE_PULLBACK",
     "side": "LONG",
     "entry": 0.7732,
-    "sl": 0.7673310025103597,
+    "sl": 0.7732,
     "tp1": 0.7802427969875684,
     "tp2": 0.7849379949792806,
-    "be_alerted": false
+    "be_alerted": true
   }
 }

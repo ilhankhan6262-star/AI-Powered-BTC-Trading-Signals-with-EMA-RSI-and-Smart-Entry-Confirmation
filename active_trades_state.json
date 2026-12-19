@@ -184,10 +184,10 @@
     "engine": "SIMPLE_PULLBACK",
     "side": "LONG",
     "entry": 60.076,
-    "sl": 59.689678652795976,
+    "sl": 60.076,
     "tp1": 60.53958561664483,
     "tp2": 60.84864269440805,
-    "be_alerted": false
+    "be_alerted": true
   },
   "SIMPLE_PULLBACK:LISTAUSDT:LONG:1797678900000": {
     "symbol": "LISTAUSDT",

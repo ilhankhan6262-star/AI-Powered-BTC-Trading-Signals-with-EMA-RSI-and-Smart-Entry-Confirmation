@@ -565,5 +565,14 @@
     "entry": 66.394,
     "exit": 65.73626392744302,
     "outcome": "SL"
+  },
+  {
+    "ts": 1797692460,
+    "symbol": "SOLUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "LONG",
+    "entry": 60.076,
+    "exit": 60.53958561664483,
+    "outcome": "TP1"
   }
 ]

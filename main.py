@@ -25,7 +25,7 @@ import numpy as np
 #   * history stores ONE final outcome per trade with R multiple (no TP1 double count)
 #   * alerts that fail to send are queued and retried next run
 #   * candles are sorted/deduped; HTTP 400 is not retried
-#   * Astro Watch is OFF by default (no statistical basis); ASTRO_ENABLED=true to re-enable
+#   * Astro Watch enabled by default here (ASTRO_ENABLED=false to disable)
 # ============================================================
 
 BOT_VERSION = "8.6.0"
@@ -64,7 +64,7 @@ MAX_WORKERS = max(1, int(os.getenv("MAX_WORKERS", "2")))
 API_INTERVAL = float(os.getenv("API_MIN_INTERVAL", "0.35"))
 DIRECTION_COOLDOWN_SEC = int(os.getenv("DIRECTION_COOLDOWN_SEC", "5400"))
 ASTRO_COOLDOWN_SEC = int(os.getenv("ASTRO_COOLDOWN_SEC", str(24 * 3600)))
-ASTRO_ENABLED = os.getenv("ASTRO_ENABLED", "false").strip().lower() in ("1", "true", "yes")
+ASTRO_ENABLED = os.getenv("ASTRO_ENABLED", "true").strip().lower() in ("1", "true", "yes")
 
 # Default 1 so correlated batches like DOGE+ETH+ANT don't all fire together
 BATCH_CAP_PER_SIDE = max(0, int(os.getenv("BATCH_CAP_PER_SIDE", "1")))
@@ -619,7 +619,7 @@ def analyze_symbol_simple_pullback(symbol, d15, funding_rate, d1h=None, btc_regi
 
 
 # ============================================================
-# ASTRO WATCH (OFF BY DEFAULT) + FORWARD OUTLOOK SYNTHESIS
+# ASTRO WATCH (ENABLED BY DEFAULT) + FORWARD OUTLOOK SYNTHESIS
 # ============================================================
 
 def compute_astro_watch_windows(symbol, close_price, atr_val, now_ts=None):
@@ -863,7 +863,7 @@ def summarize_history_by_engine(history):
         eng = str(item.get("engine", "SIMPLE_PULLBACK"))
         out = str(item.get("outcome", ""))
         row = stats.setdefault(eng, {"TP2": 0, "BE_AFTER_TP1": 0, "SL": 0, "r": []})
-        if out in ("TP2", "BE_AFTER_TP1", "SL"):  # legacy "TP1" rows are ignored
+        if out in ("TP2", "BE_AFTER_TP1", "SL"):
             row[out] += 1
             if item.get("r_gross") is not None:
                 row["r"].append(float(item["r_gross"]))
@@ -879,11 +879,7 @@ def summarize_history_by_engine(history):
 
 
 def check_active_trades_for_break_even(symbol, d15, active_trades_state, history):
-    """Walk EVERY closed 15m candle since each trade's last check (no missed TP/SL hits).
-
-    Order inside a candle is conservative and matches the backtest: SL, then TP2, then TP1.
-    Returns (alerts, trades_changed, history_changed).
-    """
+    """Walk EVERY closed 15m candle since each trade's last check (no missed TP/SL hits)."""
     alerts = []
     changed = False
     history_changed = False
@@ -906,7 +902,6 @@ def check_active_trades_for_break_even(symbol, d15, active_trades_state, history
         if side not in ("LONG", "SHORT") or entry <= 0:
             continue
 
-        # legacy trades without last_ts: only look at the latest candle
         start_ts = int(trade.get("last_ts", last_candle_ts - CANDLE_MS_15M))
         new_candles = d15[d15.timestamp > start_ts]
         if new_candles.empty:
@@ -1039,7 +1034,7 @@ def flush_pending_alerts(active_trades):
         return False
     remaining = []
     for msg in pending:
-        if remaining or not send_telegram(msg):  # keep order: stop at first failure
+        if remaining or not send_telegram(msg):
             remaining.append(msg)
     if remaining:
         active_trades["_pending_alerts"] = remaining
@@ -1081,7 +1076,7 @@ def register_active_trade(active_trades, signal):
         "tp2": signal["tp2"],
         "risk": abs(float(signal["entry"]) - float(signal["sl"])),
         "be_alerted": False,
-        "last_ts": int(signal["candle_ts"]),       # tracker starts AFTER the signal candle
+        "last_ts": int(signal["candle_ts"]),
         "last_open_ts": int(signal["candle_ts"]),
     }
     return True

@@ -13,13 +13,22 @@ import numpy as np
 
 
 # ============================================================
-# TRAP-AWARE TREND PULLBACK BOT v8.5.0
+# TRAP-AWARE TREND PULLBACK BOT v8.6.0
 # Sweep & Reclaim + Exhaustion Volume Cap + BTC Regime Guard
 # + Batch Cap Per Side + BE_AFTER_TP1 Tracking
 # + 5 Fixed Core Coins (BTC, ETH, XRP, DOGE, SOL) + 5 High-Vol + Gold
 # Bitget USDT-M Futures | ALERT ONLY
+#
+# v8.6.0 changes (see backtest: wide SL + strict 1H beat v8.5 in-sample AND out-of-sample):
+#   * defaults: SL_ATR_MULT=2.0, MIN_SL_PCT=0.8%, MAX_SL_PCT=6%, strict 1H trend ON
+#   * TP/SL tracker walks EVERY closed candle since the last check (no missed hits)
+#   * history stores ONE final outcome per trade with R multiple (no TP1 double count)
+#   * alerts that fail to send are queued and retried next run
+#   * candles are sorted/deduped; HTTP 400 is not retried
+#   * Astro Watch is OFF by default (no statistical basis); ASTRO_ENABLED=true to re-enable
 # ============================================================
 
+BOT_VERSION = "8.6.0"
 
 BASE_URL = "https://api.bitget.com"
 PRODUCT_TYPE = "USDT-FUTURES"
@@ -49,14 +58,21 @@ TOP_N = CORE_COINS + HIGH_VOL_COINS
 MIN_QUOTE_VOLUME = float(os.getenv("MIN_QUOTE_VOLUME", "10000000"))
 CANDLE_LIMIT = 300
 H1_CANDLE_LIMIT = 240
+CANDLE_MS_15M = 900000
 
 MAX_WORKERS = max(1, int(os.getenv("MAX_WORKERS", "2")))
 API_INTERVAL = float(os.getenv("API_MIN_INTERVAL", "0.35"))
 DIRECTION_COOLDOWN_SEC = int(os.getenv("DIRECTION_COOLDOWN_SEC", "5400"))
 ASTRO_COOLDOWN_SEC = int(os.getenv("ASTRO_COOLDOWN_SEC", str(24 * 3600)))
+ASTRO_ENABLED = os.getenv("ASTRO_ENABLED", "false").strip().lower() in ("1", "true", "yes")
 
 # Default 1 so correlated batches like DOGE+ETH+ANT don't all fire together
 BATCH_CAP_PER_SIDE = max(0, int(os.getenv("BATCH_CAP_PER_SIDE", "1")))
+
+# Fraction of the position assumed closed at TP1 (used only for R statistics in history)
+TP1_CLOSE_FRACTION = float(os.getenv("TP1_CLOSE_FRACTION", "0.5"))
+MAX_PENDING_ALERTS = 50
+HISTORY_LIMIT = 1000
 
 TIMEOUT = 20
 RETRIES = 4
@@ -66,7 +82,7 @@ RETRIES = 4
 # TRAP-AWARE STRATEGY PARAMETERS (15M CLOSE + 1H + BTC GUARD)
 # ============================================================
 
-REQUIRE_1H_TREND_STRICT = os.getenv("REQUIRE_1H_TREND_STRICT", "false").strip().lower() in ("1", "true", "yes")
+REQUIRE_1H_TREND_STRICT = os.getenv("REQUIRE_1H_TREND_STRICT", "true").strip().lower() in ("1", "true", "yes")
 H1_REQUIRE_PRICE_SIDE = os.getenv("H1_REQUIRE_PRICE_SIDE", "false").strip().lower() in ("1", "true", "yes")
 BTC_TRAP_GUARD = os.getenv("BTC_TRAP_GUARD", "true").strip().lower() in ("1", "true", "yes")
 REQUIRE_SWEEP_RECLAIM = os.getenv("REQUIRE_SWEEP_RECLAIM", "true").strip().lower() in ("1", "true", "yes")
@@ -80,10 +96,10 @@ MIN_VOLUME_RATIO = float(os.getenv("MIN_VOLUME_RATIO", "1.05"))
 MAX_VOLUME_RATIO = float(os.getenv("MAX_VOLUME_RATIO", "2.60"))  # blocks climax/exhaustion spikes like x4.21
 MAX_FUNDING_ABS = float(os.getenv("MAX_FUNDING_ABS", "0.0012"))
 
-SL_ATR_MULT = float(os.getenv("SL_ATR_MULT", "1.35"))
-MIN_SL_PCT = float(os.getenv("MIN_SL_PCT", "0.0040"))
+SL_ATR_MULT = float(os.getenv("SL_ATR_MULT", "2.0"))
+MIN_SL_PCT = float(os.getenv("MIN_SL_PCT", "0.0080"))
 GOLD_MIN_SL_PCT = float(os.getenv("GOLD_MIN_SL_PCT", "0.0015"))
-MAX_SL_PCT = float(os.getenv("MAX_SL_PCT", "0.0400"))
+MAX_SL_PCT = float(os.getenv("MAX_SL_PCT", "0.0600"))
 GOLD_MAX_SL_PCT = float(os.getenv("GOLD_MAX_SL_PCT", "0.0250"))
 RR_TP1 = float(os.getenv("RR_TP1", "1.2"))
 RR_TP2 = float(os.getenv("RR_TP2", "2.0"))
@@ -144,7 +160,7 @@ logging.basicConfig(
 log = logging.getLogger("trap-pullback-bot")
 
 SESSION = requests.Session()
-SESSION.headers.update({"User-Agent": "TrapPullbackBot/8.5.0"})
+SESSION.headers.update({"User-Agent": f"TrapPullbackBot/{BOT_VERSION}"})
 
 API_LOCK = threading.Lock()
 LAST_API_CALL = 0.0
@@ -185,6 +201,10 @@ def api_get(path, params=None):
                 raise RuntimeError(f"Bitget API error {code}: {msg}")
 
             return payload.get("data", [])
+        except ValueError as exc:
+            # HTTP 400 = bad request; retrying cannot fix it
+            last_error = exc
+            break
         except Exception as exc:
             last_error = exc
             if attempt + 1 < RETRIES:
@@ -361,6 +381,8 @@ def fetch_candles(symbol, granularity, limit=CANDLE_LIMIT, min_rows=210):
         if len(r) >= 6
     ]
     df = pd.DataFrame(rows, columns=["timestamp", "open", "high", "low", "close", "volume", "turnover"])
+    # indicators need oldest -> newest order, whatever order the API returns
+    df = df.drop_duplicates("timestamp").sort_values("timestamp")
 
     intervals = {"5m": 300000, "15m": 900000, "1H": 3600000, "4H": 14400000}
     now_ms = int(time.time() * 1000)
@@ -597,7 +619,7 @@ def analyze_symbol_simple_pullback(symbol, d15, funding_rate, d1h=None, btc_regi
 
 
 # ============================================================
-# ASTRO WATCH (KEPT AS-IS) + FORWARD OUTLOOK SYNTHESIS
+# ASTRO WATCH (OFF BY DEFAULT) + FORWARD OUTLOOK SYNTHESIS
 # ============================================================
 
 def compute_astro_watch_windows(symbol, close_price, atr_val, now_ts=None):
@@ -793,20 +815,44 @@ def fmt(val):
     return f"{val:,.2f}" if val >= 1000 else f"{val:.5f}".rstrip("0").rstrip(".")
 
 
+def trade_r_multiple(trade, outcome):
+    """Gross R (before fees) of a finished trade, using the TP1 partial-close model."""
+    entry = float(trade.get("entry", 0) or 0)
+    risk = float(trade.get("risk", 0) or 0)
+    tp1 = float(trade.get("tp1", 0) or 0)
+    tp2 = float(trade.get("tp2", 0) or 0)
+    if entry <= 0 or risk <= 0:
+        return None
+    rr1 = abs(tp1 - entry) / risk
+    rr2 = abs(tp2 - entry) / risk
+    if outcome == "SL":
+        return -1.0
+    if outcome == "BE_AFTER_TP1":
+        return TP1_CLOSE_FRACTION * rr1
+    if outcome == "TP2":
+        return TP1_CLOSE_FRACTION * rr1 + (1.0 - TP1_CLOSE_FRACTION) * rr2
+    return None
+
+
 def record_trade_outcome(history, trade, outcome, exit_price):
+    """One row per finished trade (TP2 / BE_AFTER_TP1 / SL). TP1 alone is not a final outcome."""
     if not isinstance(history, list):
         return
+    r = trade_r_multiple(trade, outcome)
     history.append({
         "ts": int(time.time()),
+        "opened_ts": trade.get("last_open_ts"),
         "symbol": trade.get("symbol"),
         "engine": trade.get("engine", "SIMPLE_PULLBACK"),
         "side": trade.get("side"),
         "entry": float(trade.get("entry", 0) or 0),
         "exit": float(exit_price),
         "outcome": outcome,
+        "tp1_hit": bool(trade.get("be_alerted", False)) or outcome == "TP2",
+        "r_gross": None if r is None else round(r, 4),
     })
-    if len(history) > 250:
-        del history[:-250]
+    if len(history) > HISTORY_LIMIT:
+        del history[:-HISTORY_LIMIT]
 
 
 def summarize_history_by_engine(history):
@@ -816,28 +862,38 @@ def summarize_history_by_engine(history):
     for item in history:
         eng = str(item.get("engine", "SIMPLE_PULLBACK"))
         out = str(item.get("outcome", ""))
-        row = stats.setdefault(eng, {"TP1": 0, "TP2": 0, "BE_AFTER_TP1": 0, "SL": 0})
-        if out in row:
+        row = stats.setdefault(eng, {"TP2": 0, "BE_AFTER_TP1": 0, "SL": 0, "r": []})
+        if out in ("TP2", "BE_AFTER_TP1", "SL"):  # legacy "TP1" rows are ignored
             row[out] += 1
+            if item.get("r_gross") is not None:
+                row["r"].append(float(item["r_gross"]))
     parts = []
     for eng, c in sorted(stats.items()):
-        parts.append(f"{eng}[TP1:{c['TP1']} TP2:{c['TP2']} BE_AFTER_TP1:{c['BE_AFTER_TP1']} SL:{c['SL']}]")
+        total = c["TP2"] + c["BE_AFTER_TP1"] + c["SL"]
+        avg_r = (sum(c["r"]) / len(c["r"])) if c["r"] else float("nan")
+        parts.append(
+            f"{eng}[TP2:{c['TP2']} BE_AFTER_TP1:{c['BE_AFTER_TP1']} SL:{c['SL']} "
+            f"| trades:{total} avgR(gross):{avg_r:+.2f}]"
+        )
     return " | ".join(parts)
 
 
-def check_active_trades_for_break_even(symbol, candle_high, candle_low, close_price, active_trades_state, history):
+def check_active_trades_for_break_even(symbol, d15, active_trades_state, history):
+    """Walk EVERY closed 15m candle since each trade's last check (no missed TP/SL hits).
+
+    Order inside a candle is conservative and matches the backtest: SL, then TP2, then TP1.
+    Returns (alerts, trades_changed, history_changed).
+    """
     alerts = []
     changed = False
     history_changed = False
-    if close_price <= 0 or not isinstance(active_trades_state, dict):
+    if d15 is None or len(d15) == 0 or not isinstance(active_trades_state, dict):
         return alerts, changed, history_changed
 
-    high_p = candle_high if candle_high > 0 else close_price
-    low_p = candle_low if candle_low > 0 else close_price
-
+    last_candle_ts = int(d15.timestamp.iloc[-1])
     matching_keys = [
         k for k, v in active_trades_state.items()
-        if isinstance(v, dict) and (k == symbol or str(v.get("symbol", "")).upper() == symbol)
+        if isinstance(v, dict) and str(v.get("symbol", "")).upper() == symbol
     ]
 
     for key in matching_keys:
@@ -846,62 +902,74 @@ def check_active_trades_for_break_even(symbol, candle_high, candle_low, close_pr
         entry = float(trade.get("entry", 0) or 0)
         tp1 = float(trade.get("tp1", 0) or 0)
         tp2 = float(trade.get("tp2", 0) or 0)
-        sl = float(trade.get("sl", 0) or 0)
-        be_alerted = bool(trade.get("be_alerted", False))
 
         if side not in ("LONG", "SHORT") or entry <= 0:
             continue
 
-        hit_sl = (side == "LONG" and sl > 0 and low_p <= sl) or (
-            side == "SHORT" and sl > 0 and high_p >= sl
-        )
-        hit_tp2 = (side == "LONG" and tp2 > 0 and high_p >= tp2) or (
-            side == "SHORT" and tp2 > 0 and low_p <= tp2
-        )
-
-        if hit_sl:
-            del active_trades_state[key]
-            changed = True
-            outcome = "BE_AFTER_TP1" if be_alerted else "SL"
-            record_trade_outcome(history, trade, outcome, sl if sl > 0 else close_price)
-            history_changed = True
-            if be_alerted:
-                alerts.append(
-                    f"↩️ BREAK-EVEN AFTER TP1 (REVERSAL CLOSED)\n"
-                    f"{symbol} {side} | Entry/BE: {fmt(entry)} | Now: {fmt(close_price)}"
-                )
-            else:
-                alerts.append(
-                    f"🛑 STOP LOSS HIT\n"
-                    f"{symbol} {side} | Entry: {fmt(entry)} | SL: {fmt(sl)} | Now: {fmt(close_price)}"
-                )
+        # legacy trades without last_ts: only look at the latest candle
+        start_ts = int(trade.get("last_ts", last_candle_ts - CANDLE_MS_15M))
+        new_candles = d15[d15.timestamp > start_ts]
+        if new_candles.empty:
             continue
 
-        if hit_tp2:
+        closed = False
+        for row in new_candles.itertuples(index=False):
+            high_p = float(row.high)
+            low_p = float(row.low)
+            close_p = float(row.close)
+            sl = float(trade.get("sl", 0) or 0)
+            be_alerted = bool(trade.get("be_alerted", False))
+
+            hit_sl = (side == "LONG" and sl > 0 and low_p <= sl) or (
+                side == "SHORT" and sl > 0 and high_p >= sl
+            )
+            hit_tp2 = (side == "LONG" and tp2 > 0 and high_p >= tp2) or (
+                side == "SHORT" and tp2 > 0 and low_p <= tp2
+            )
+
+            if hit_sl:
+                outcome = "BE_AFTER_TP1" if be_alerted else "SL"
+                record_trade_outcome(history, trade, outcome, sl if sl > 0 else close_p)
+                history_changed = True
+                if be_alerted:
+                    alerts.append(
+                        f"↩️ BREAK-EVEN AFTER TP1 (REVERSAL CLOSED)\n"
+                        f"{symbol} {side} | Entry/BE: {fmt(entry)} | Now: {fmt(close_p)}"
+                    )
+                else:
+                    alerts.append(
+                        f"🛑 STOP LOSS HIT\n"
+                        f"{symbol} {side} | Entry: {fmt(entry)} | SL: {fmt(sl)} | Now: {fmt(close_p)}"
+                    )
+                closed = True
+                break
+
+            if hit_tp2:
+                record_trade_outcome(history, trade, "TP2", tp2)
+                history_changed = True
+                alerts.append(
+                    f"🏆 TP2 HIT\n"
+                    f"{symbol} {side} | Entry: {fmt(entry)} | TP2: {fmt(tp2)} | Now: {fmt(close_p)}"
+                )
+                closed = True
+                break
+
+            hit_tp1 = tp1 > 0 and (
+                (side == "LONG" and high_p >= tp1) or (side == "SHORT" and low_p <= tp1)
+            )
+            if not be_alerted and hit_tp1:
+                trade["be_alerted"] = True
+                trade["sl"] = entry
+                alerts.append(
+                    f"🔔 TP1 HIT — MOVE SL TO BE\n"
+                    f"{symbol} {side} | Entry: {fmt(entry)} | TP1: {fmt(tp1)} | Now: {fmt(close_p)}"
+                )
+
+            trade["last_ts"] = int(row.timestamp)
+
+        if closed:
             del active_trades_state[key]
-            changed = True
-            record_trade_outcome(history, trade, "TP2", tp2)
-            history_changed = True
-            alerts.append(
-                f"🏆 TP2 HIT\n"
-                f"{symbol} {side} | Entry: {fmt(entry)} | TP2: {fmt(tp2)} | Now: {fmt(close_price)}"
-            )
-            continue
-
-        hit_tp1 = tp1 > 0 and (
-            (side == "LONG" and high_p >= tp1) or (side == "SHORT" and low_p <= tp1)
-        )
-
-        if not be_alerted and hit_tp1:
-            trade["be_alerted"] = True
-            trade["sl"] = entry
-            changed = True
-            record_trade_outcome(history, trade, "TP1", tp1)
-            history_changed = True
-            alerts.append(
-                f"🔔 TP1 HIT — MOVE SL TO BE\n"
-                f"{symbol} {side} | Entry: {fmt(entry)} | TP1: {fmt(tp1)} | Now: {fmt(close_price)}"
-            )
+        changed = True
 
     return alerts, changed, history_changed
 
@@ -956,6 +1024,30 @@ def send_telegram(message):
         return False
 
 
+def queue_failed_alert(active_trades, message):
+    pending = active_trades.get("_pending_alerts")
+    if not isinstance(pending, list):
+        pending = []
+    pending.append(message)
+    active_trades["_pending_alerts"] = pending[-MAX_PENDING_ALERTS:]
+
+
+def flush_pending_alerts(active_trades):
+    """Retry alerts that failed to send in earlier runs. Returns True if the queue changed."""
+    pending = active_trades.get("_pending_alerts")
+    if not isinstance(pending, list) or not pending:
+        return False
+    remaining = []
+    for msg in pending:
+        if remaining or not send_telegram(msg):  # keep order: stop at first failure
+            remaining.append(msg)
+    if remaining:
+        active_trades["_pending_alerts"] = remaining
+    else:
+        active_trades.pop("_pending_alerts", None)
+    return len(remaining) != len(pending)
+
+
 def fetch_symbol_data(symbol):
     d15 = fetch_candles(symbol, "15m", limit=CANDLE_LIMIT, min_rows=210)
     d1h = None
@@ -987,7 +1079,10 @@ def register_active_trade(active_trades, signal):
         "sl": signal["sl"],
         "tp1": signal["tp1"],
         "tp2": signal["tp2"],
+        "risk": abs(float(signal["entry"]) - float(signal["sl"])),
         "be_alerted": False,
+        "last_ts": int(signal["candle_ts"]),       # tracker starts AFTER the signal candle
+        "last_open_ts": int(signal["candle_ts"]),
     }
     return True
 
@@ -1000,7 +1095,7 @@ def is_in_direction_cooldown(cooldowns, symbol, side, now_ts):
 
 
 def main():
-    log.info("Running Trap-Aware Trend Pullback Bot v8.5.0")
+    log.info("Running Trap-Aware Trend Pullback Bot v%s", BOT_VERSION)
     if not TOKEN or not CHAT_ID:
         log.warning("Telegram credentials not set (TOKEN=%s, CHAT_ID=%s)", bool(TOKEN), bool(CHAT_ID))
 
@@ -1019,6 +1114,9 @@ def main():
     dir_cooldowns = active_trades.get("_direction_cooldowns", {})
     if not isinstance(dir_cooldowns, dict):
         dir_cooldowns = {}
+
+    if flush_pending_alerts(active_trades):
+        save_state(active_trades, ACTIVE_TRADES_FILE)
 
     now_ts = int(time.time())
     candle_cache = {}
@@ -1045,26 +1143,22 @@ def main():
     total_reasons = {}
 
     for symbol in symbols:
-        price_info = latest_price_map.get(symbol, {})
-        close_p = float(price_info.get("close", 0.0) or 0.0)
-        high_p = float(price_info.get("high", close_p) or close_p)
-        low_p = float(price_info.get("low", close_p) or close_p)
-
-        if close_p > 0:
-            be_alerts, trades_changed, hist_changed = check_active_trades_for_break_even(
-                symbol, high_p, low_p, close_p, active_trades, trade_history
-            )
-            for alert in be_alerts:
-                if send_telegram(alert):
-                    trades_changed = True
-            if trades_changed:
-                save_state(active_trades, ACTIVE_TRADES_FILE)
-            if hist_changed:
-                save_state(trade_history, TRADE_HISTORY_FILE)
-
         if symbol not in candle_cache:
             continue
         d15, d1h = candle_cache[symbol]
+
+        be_alerts, trades_changed, hist_changed = check_active_trades_for_break_even(
+            symbol, d15, active_trades, trade_history
+        )
+        for alert in be_alerts:
+            if not send_telegram(alert):
+                queue_failed_alert(active_trades, alert)
+                trades_changed = True
+        if trades_changed:
+            save_state(active_trades, ACTIVE_TRADES_FILE)
+        if hist_changed:
+            save_state(trade_history, TRADE_HISTORY_FILE)
+
         fr = funding_map.get(symbol, 0.0)
         sigs, reasons = analyze_symbol_simple_pullback(symbol, d15, fr, d1h=d1h, btc_regime=btc_regime)
         for k, v in reasons.items():
@@ -1132,8 +1226,9 @@ def main():
             active_trades["_direction_cooldowns"] = dir_cooldowns
             save_state(active_trades, ACTIVE_TRADES_FILE)
 
-    astro_sent = run_astro_watch_check(symbols, latest_price_map, now_ts, funding_map=funding_map)
-    log.info("Astro check completed. Sent=%d [Observation Only]", astro_sent)
+    if ASTRO_ENABLED:
+        astro_sent = run_astro_watch_check(symbols, latest_price_map, now_ts, funding_map=funding_map)
+        log.info("Astro check completed. Sent=%d [Observation Only]", astro_sent)
 
     active_skips = {k: v for k, v in total_reasons.items() if v > 0}
     log.info(

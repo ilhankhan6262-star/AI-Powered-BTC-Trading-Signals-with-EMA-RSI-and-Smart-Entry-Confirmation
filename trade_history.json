@@ -628,5 +628,14 @@
     "entry": 153.82,
     "exit": 154.85903608474322,
     "outcome": "TP1"
+  },
+  {
+    "ts": 1797732948,
+    "symbol": "ANTUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "LONG",
+    "entry": 153.82,
+    "exit": 153.82,
+    "outcome": "BE_AFTER_TP1"
   }
 ]

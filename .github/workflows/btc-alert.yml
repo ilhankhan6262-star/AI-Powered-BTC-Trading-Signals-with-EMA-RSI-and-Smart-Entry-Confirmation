@@ -1,50 +1,27 @@
-name: Top 10 SMC Futures Scanner
-
+name: btc-combo-bot
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: "1,16,31,46 * * * *"
   workflow_dispatch:
-
 permissions:
   contents: write
-
-concurrency:
-  group: btc-strong-alert
-  cancel-in-progress: false
-
+concurrency: combo-bot
 jobs:
-  run-bot:
+  run:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Set up Python
-        uses: actions/setup-python@v7
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
-          cache: 'pip'
-
-      - name: Install dependencies
-        run: pip install -r requirements.txt
-
-      - name: Run Simple Trend Pullback Bot
+          python-version: "3.12"
+      - run: pip install pandas numpy requests
+      - run: python main.py
         env:
-          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
-          CHAT_ID: ${{ secrets.CHAT_ID }}
-        run: python main.py
-
-      - name: Save alert de-duplication state
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      - name: Save state
         run: |
-          for f in bot_state.json momentum_bot_state.json active_trades_state.json trade_history.json; do
-            [ -f "$f" ] || echo "{}" > "$f"
-          done
-          if [[ -n "$(git status --porcelain -- bot_state.json momentum_bot_state.json active_trades_state.json trade_history.json)" ]]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add bot_state.json momentum_bot_state.json active_trades_state.json trade_history.json
-            git commit -m "Update bot state"
-            git pull --rebase
-            git push
-          fi
+          git config user.name bot
+          git config user.email bot@users.noreply.github.com
+          git add combo_state.json
+          git diff --cached --quiet || (git commit -m state && git push)

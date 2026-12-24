@@ -149,7 +149,7 @@
     "tp3": 333.32834543995403,
     "be_alerted": true,
     "tp2_alerted": false,
-    "last_ts": 1798131600000,
+    "last_ts": 1798132500000,
     "tp1_recorded": true
   },
   "SIMPLE_PULLBACK:POWERUSDT:SHORT:1797505200000": {
@@ -161,7 +161,7 @@
     "tp1": 0.09861978157117594,
     "tp2": 0.07720630261862657,
     "be_alerted": false,
-    "last_ts": 1798131600000,
+    "last_ts": 1798132500000,
     "tp1_recorded": false
   },
   "SIMPLE_PULLBACK:HOMEUSDT:LONG:1798113600000": {
@@ -172,7 +172,7 @@
     "tp1": 0.008637017691910269,
     "tp2": 0.00905969615318378,
     "be_alerted": true,
-    "last_ts": 1798131600000
+    "last_ts": 1798132500000
   },
   "SIMPLE_PULLBACK:HYPEUSDT:LONG:1798123500000": {
     "symbol": "HYPEUSDT",
@@ -182,6 +182,6 @@
     "tp1": 70.01163577851742,
     "tp2": 70.57472629752903,
     "be_alerted": false,
-    "last_ts": 1798131600000
+    "last_ts": 1798132500000
   }
 }

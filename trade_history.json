@@ -677,5 +677,13 @@
     "entry": 155.43,
     "exit": 158.5052629814536,
     "outcome": "TP2"
+  },
+  {
+    "ts": 1798130758,
+    "symbol": "XAUUSDT",
+    "side": "LONG",
+    "entry": 3651.75,
+    "exit": 3635.0887721510558,
+    "outcome": "SL"
   }
 ]

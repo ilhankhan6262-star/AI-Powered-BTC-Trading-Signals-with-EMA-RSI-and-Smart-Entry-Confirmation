@@ -661,5 +661,21 @@
     "entry": 69.404,
     "exit": 68.73514872901626,
     "outcome": "SL"
+  },
+  {
+    "ts": 1798123551,
+    "symbol": "XAUUSDT",
+    "side": "LONG",
+    "entry": 3650.15,
+    "exit": 3639.4539917069783,
+    "outcome": "SL"
+  },
+  {
+    "ts": 1798123551,
+    "symbol": "ANTUSDT",
+    "side": "LONG",
+    "entry": 155.43,
+    "exit": 158.5052629814536,
+    "outcome": "TP2"
   }
 ]

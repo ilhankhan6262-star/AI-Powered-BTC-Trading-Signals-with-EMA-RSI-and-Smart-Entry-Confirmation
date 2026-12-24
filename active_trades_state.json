@@ -148,7 +148,7 @@
     "tp3": 333.32834543995403,
     "be_alerted": true,
     "tp2_alerted": false,
-    "last_ts": 1798121700000,
+    "last_ts": 1798122600000,
     "tp1_recorded": true
   },
   "SIMPLE_PULLBACK:POWERUSDT:SHORT:1797505200000": {
@@ -160,7 +160,7 @@
     "tp1": 0.09861978157117594,
     "tp2": 0.07720630261862657,
     "be_alerted": false,
-    "last_ts": 1798121700000,
+    "last_ts": 1798122600000,
     "tp1_recorded": false
   },
   "SIMPLE_PULLBACK:HOMEUSDT:LONG:1798113600000": {
@@ -171,26 +171,6 @@
     "tp1": 0.008637017691910269,
     "tp2": 0.00905969615318378,
     "be_alerted": false,
-    "last_ts": 1798121700000
-  },
-  "SIMPLE_PULLBACK:XAUUSDT:LONG:1798119000000": {
-    "symbol": "XAUUSDT",
-    "side": "LONG",
-    "entry": 3650.15,
-    "sl": 3639.4539917069783,
-    "tp1": 3662.985209951626,
-    "tp2": 3671.5420165860437,
-    "be_alerted": false,
-    "last_ts": 1798121700000
-  },
-  "SIMPLE_PULLBACK:ANTUSDT:LONG:1798120800000": {
-    "symbol": "ANTUSDT",
-    "side": "LONG",
-    "entry": 155.43,
-    "sl": 153.8923685092732,
-    "tp1": 157.27515778887215,
-    "tp2": 158.5052629814536,
-    "be_alerted": false,
-    "last_ts": 1798121700000
+    "last_ts": 1798122600000
   }
 }

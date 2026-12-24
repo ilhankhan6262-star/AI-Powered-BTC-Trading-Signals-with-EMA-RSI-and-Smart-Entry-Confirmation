@@ -637,5 +637,21 @@
     "entry": 153.82,
     "exit": 153.82,
     "outcome": "BE_AFTER_TP1"
+  },
+  {
+    "ts": 1798114548,
+    "symbol": "LISTAUSDT",
+    "side": "LONG",
+    "entry": 0.10762,
+    "exit": 0.09958157199203274,
+    "outcome": "SL"
+  },
+  {
+    "ts": 1798114548,
+    "symbol": "ZETAUSDT",
+    "side": "SHORT",
+    "entry": 0.07835,
+    "exit": 0.03442893054375245,
+    "outcome": "TP2"
   }
 ]

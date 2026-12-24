@@ -685,5 +685,13 @@
     "entry": 3651.75,
     "exit": 3635.0887721510558,
     "outcome": "SL"
+  },
+  {
+    "ts": 1798131665,
+    "symbol": "SKYAIUSDT",
+    "side": "SHORT",
+    "entry": 0.0818,
+    "exit": 0.0893188076197529,
+    "outcome": "SL"
   }
 ]

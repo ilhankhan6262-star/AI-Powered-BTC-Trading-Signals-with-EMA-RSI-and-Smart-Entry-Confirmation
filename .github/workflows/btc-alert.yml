@@ -1,27 +1,50 @@
-name: btc-combo-bot
+name: Top 10 SMC Futures Scanner
+
 on:
   schedule:
-    - cron: "1,16,31,46 * * * *"
+    - cron: '*/15 * * * *'
   workflow_dispatch:
+
 permissions:
   contents: write
-concurrency: combo-bot
+
+concurrency:
+  group: btc-strong-alert
+  cancel-in-progress: false
+
 jobs:
-  run:
+  run-bot:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
-      - run: pip install pandas numpy requests
-      - run: python main.py
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run Simple Trend Pullback Bot
         env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-      - name: Save state
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+        run: python main.py
+
+      - name: Save alert de-duplication state
         run: |
-          git config user.name bot
-          git config user.email bot@users.noreply.github.com
-          git add combo_state.json
-          git diff --cached --quiet || (git commit -m state && git push)
+          for f in bot_state.json momentum_bot_state.json active_trades_state.json trade_history.json; do
+            [ -f "$f" ] || echo "{}" > "$f"
+          done
+          if [[ -n "$(git status --porcelain -- bot_state.json momentum_bot_state.json active_trades_state.json trade_history.json)" ]]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add bot_state.json momentum_bot_state.json active_trades_state.json trade_history.json
+            git commit -m "Update bot state"
+            git pull --rebase
+            git push
+          fi

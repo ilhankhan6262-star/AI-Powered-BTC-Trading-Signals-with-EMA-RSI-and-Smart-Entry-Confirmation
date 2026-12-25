@@ -757,5 +757,13 @@
     "entry": 0.8109,
     "exit": 0.8207879764751886,
     "outcome": "TP2"
+  },
+  {
+    "ts": 1798189258,
+    "symbol": "ETHUSDT",
+    "side": "LONG",
+    "entry": 1556.66,
+    "exit": 1594.206256714713,
+    "outcome": "TP2"
   }
 ]

@@ -765,5 +765,13 @@
     "entry": 1556.66,
     "exit": 1594.206256714713,
     "outcome": "TP2"
+  },
+  {
+    "ts": 1798193747,
+    "symbol": "HYPEUSDT",
+    "side": "LONG",
+    "entry": 70.354,
+    "exit": 69.86800827455,
+    "outcome": "SL"
   }
 ]

@@ -717,5 +717,13 @@
     "entry": 765.71,
     "exit": 807.8784550479718,
     "outcome": "TP2"
+  },
+  {
+    "ts": 1798161359,
+    "symbol": "XRPUSDT",
+    "side": "LONG",
+    "entry": 0.8006,
+    "exit": 0.8148225676031435,
+    "outcome": "TP2"
   }
 ]

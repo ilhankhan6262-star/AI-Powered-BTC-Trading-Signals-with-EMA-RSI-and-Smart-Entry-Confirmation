@@ -741,5 +741,21 @@
     "entry": 0.05011,
     "exit": 0.05011,
     "outcome": "TP1"
+  },
+  {
+    "ts": 1798185661,
+    "symbol": "BTCUSDT",
+    "side": "LONG",
+    "entry": 48801.7,
+    "exit": 49859.65701328534,
+    "outcome": "TP2"
+  },
+  {
+    "ts": 1798185661,
+    "symbol": "XRPUSDT",
+    "side": "LONG",
+    "entry": 0.8109,
+    "exit": 0.8207879764751886,
+    "outcome": "TP2"
   }
 ]

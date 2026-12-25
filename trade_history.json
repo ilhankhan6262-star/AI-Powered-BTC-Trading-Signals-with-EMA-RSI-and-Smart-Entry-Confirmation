@@ -733,5 +733,13 @@
     "entry": 157.54,
     "exit": 156.65321519478232,
     "outcome": "SL"
+  },
+  {
+    "ts": 1798183868,
+    "symbol": "DOGEUSDT",
+    "side": "LONG",
+    "entry": 0.05011,
+    "exit": 0.05011,
+    "outcome": "TP1"
   }
 ]

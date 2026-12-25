@@ -781,5 +781,13 @@
     "entry": 157.19,
     "exit": 158.8068644225579,
     "outcome": "TP2"
+  },
+  {
+    "ts": 1798204545,
+    "symbol": "SOLUSDT",
+    "side": "LONG",
+    "entry": 61.785,
+    "exit": 61.785,
+    "outcome": "TP1"
   }
 ]

@@ -773,5 +773,13 @@
     "entry": 70.354,
     "exit": 69.86800827455,
     "outcome": "SL"
+  },
+  {
+    "ts": 1798197360,
+    "symbol": "ANTUSDT",
+    "side": "LONG",
+    "entry": 157.19,
+    "exit": 158.8068644225579,
+    "outcome": "TP2"
   }
 ]

@@ -789,5 +789,13 @@
     "entry": 61.785,
     "exit": 61.785,
     "outcome": "TP1"
+  },
+  {
+    "ts": 1798205456,
+    "symbol": "ZECUSDT",
+    "side": "LONG",
+    "entry": 815.13,
+    "exit": 798.8322556415695,
+    "outcome": "SL"
   }
 ]

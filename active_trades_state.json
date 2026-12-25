@@ -150,7 +150,7 @@
     "tp3": 333.32834543995403,
     "be_alerted": true,
     "tp2_alerted": false,
-    "last_ts": 1798177500000,
+    "last_ts": 1798178400000,
     "tp1_recorded": true
   },
   "SIMPLE_PULLBACK:POWERUSDT:SHORT:1797505200000": {
@@ -162,7 +162,7 @@
     "tp1": 0.09861978157117594,
     "tp2": 0.07720630261862657,
     "be_alerted": false,
-    "last_ts": 1798177500000,
+    "last_ts": 1798178400000,
     "tp1_recorded": false
   },
   "SIMPLE_PULLBACK:CLUSDT:SHORT:1798133400000": {
@@ -173,7 +173,7 @@
     "tp1": 80.330947962081,
     "tp2": 79.94224660346832,
     "be_alerted": false,
-    "last_ts": 1798177500000
+    "last_ts": 1798178400000
   },
   "SIMPLE_PULLBACK:BTCUSDT:LONG:1798149600000": {
     "symbol": "BTCUSDT",
@@ -183,7 +183,7 @@
     "tp1": 49436.4742079712,
     "tp2": 49859.65701328534,
     "be_alerted": true,
-    "last_ts": 1798177500000
+    "last_ts": 1798178400000
   },
   "SIMPLE_PULLBACK:ETHUSDT:LONG:1798149600000": {
     "symbol": "ETHUSDT",
@@ -193,7 +193,7 @@
     "tp1": 1579.1877540288278,
     "tp2": 1594.206256714713,
     "be_alerted": false,
-    "last_ts": 1798177500000
+    "last_ts": 1798178400000
   },
   "SIMPLE_PULLBACK:XRPUSDT:LONG:1798169400000": {
     "symbol": "XRPUSDT",
@@ -203,7 +203,7 @@
     "tp1": 0.8168327858851132,
     "tp2": 0.8207879764751886,
     "be_alerted": true,
-    "last_ts": 1798177500000
+    "last_ts": 1798178400000
   },
   "SIMPLE_PULLBACK:DOGEUSDT:LONG:1798173000000": {
     "symbol": "DOGEUSDT",
@@ -213,7 +213,7 @@
     "tp1": 0.05040980260914976,
     "tp2": 0.0506096710152496,
     "be_alerted": true,
-    "last_ts": 1798177500000
+    "last_ts": 1798178400000
   },
   "SIMPLE_PULLBACK:ANTUSDT:LONG:1798174800000": {
     "symbol": "ANTUSDT",
@@ -223,6 +223,6 @@
     "tp1": 158.16011865353474,
     "tp2": 158.8068644225579,
     "be_alerted": false,
-    "last_ts": 1798177500000
+    "last_ts": 1798178400000
   }
 }

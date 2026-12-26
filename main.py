@@ -26,7 +26,7 @@ TOKEN = (os.getenv("TELEGRAM_BOT_TOKEN") or os.getenv("TELEGRAM_TOKEN") or "").s
 CHAT_ID = (os.getenv("TELEGRAM_CHAT_ID") or os.getenv("CHAT_ID") or "").strip()
 
 GOLD = "XAUUSDT"
-TOP_N = 10
+TOP_N = 6
 MIN_QUOTE_VOLUME = float(os.getenv("MIN_QUOTE_VOLUME", "10000000"))
 CANDLE_LIMIT = 1000
 MAX_WORKERS = max(1, int(os.getenv("MAX_WORKERS", "2")))
@@ -50,8 +50,7 @@ GOLD_MIN_SL_PCT = float(os.getenv("GOLD_MIN_SL_PCT", "0.0015"))
 RR_TP1 = float(os.getenv("RR_TP1", "1.2"))
 RR_TP2 = float(os.getenv("RR_TP2", "2.0"))
 
-PREFERRED = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT",
-             "DOGEUSDT", "ADAUSDT", "AVAXUSDT", "LINKUSDT", "LTCUSDT"]
+PREFERRED = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "SUIUSDT", "XRPUSDT", "BNBUSDT"]
 EXCLUDED_BASES = {"USDT", "USDC", "BUSD", "FDUSD", "TUSD", "USDE", "DAI",
                   "USDD", "UST", "EUR", "GBP", "JPY", "XAG"}
 BLOCKED_BASES = set("""
@@ -134,23 +133,7 @@ def valid_crypto_contract(contract):
 def select_symbols(contracts, tickers):
     contract_map = {str(c.get("symbol", "")).upper(): c for c in contracts if c.get("symbol")}
     ticker_map = {str(t.get("symbol", "")).upper(): t for t in tickers if t.get("symbol")}
-    ranked = {}
-    for symbol, contract in contract_map.items():
-        if symbol == GOLD or symbol not in ticker_map or not valid_crypto_contract(contract):
-            continue
-        try:
-            volume = float(ticker_map[symbol].get("quoteVolume", 0) or 0)
-            price = float(ticker_map[symbol].get("lastPr", 0) or 0)
-        except (TypeError, ValueError):
-            continue
-        if price > 0 and volume >= MIN_QUOTE_VOLUME:
-            ranked[symbol] = volume
-    selected = [s for s in PREFERRED if s in ranked][:TOP_N]
-    for symbol in sorted(ranked, key=ranked.get, reverse=True):
-        if len(selected) >= TOP_N:
-            break
-        if symbol not in selected:
-            selected.append(symbol)
+    selected = [s for s in PREFERRED if s in contract_map and s in ticker_map][:TOP_N]
     gold = [GOLD] if GOLD in contract_map and GOLD in ticker_map else []
     return gold + selected
 
@@ -346,7 +329,7 @@ def track_trades(symbol, df, trades, history):
     keys = [k for k, v in trades.items() if isinstance(v, dict) and v.get("symbol") == symbol]
     for key in keys:
         t = trades[key]
-        if "last_ts" not in t:  # purani v8.2 state
+        if "last_ts" not in t:
             t["last_ts"] = int(df.timestamp.iloc[-1])
             t["tp1_recorded"] = bool(t.get("be_alerted"))
             changed = True
@@ -409,7 +392,6 @@ def send_telegram(message):
         res.raise_for_status()
         return True
     except Exception as exc:
-        # URL mein token hota hai, is liye log se chhupayein
         log.error("Telegram failed: %s", str(exc).replace(TOKEN, "***"))
         return False
 
@@ -430,7 +412,6 @@ def main():
     history = load_state(TRADE_HISTORY_FILE, list)
     cooldowns = active.get("_direction_cooldowns", {})
 
-    # open trade wale coins bhi scan hon, chahe wo top list se nikal jayein
     open_symbols = {v["symbol"] for v in active.values() if isinstance(v, dict) and "symbol" in v}
     symbols += sorted(open_symbols - set(symbols))
     log.info("Scanning %d symbols: %s", len(symbols), ", ".join(symbols))

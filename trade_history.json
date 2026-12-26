@@ -853,5 +853,13 @@
     "entry": 809.74,
     "exit": 804.4009424255901,
     "outcome": "SL"
+  },
+  {
+    "ts": 1798308947,
+    "symbol": "SOLUSDT",
+    "side": "SHORT",
+    "entry": 59.933,
+    "exit": 60.37599510241831,
+    "outcome": "SL"
   }
 ]

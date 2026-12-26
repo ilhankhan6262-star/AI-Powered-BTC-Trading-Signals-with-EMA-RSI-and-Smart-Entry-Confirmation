@@ -837,5 +837,13 @@
     "entry": 157.53,
     "exit": 157.53,
     "outcome": "TP1"
+  },
+  {
+    "ts": 1798261259,
+    "symbol": "CATIUSDT",
+    "side": "LONG",
+    "entry": 0.0552,
+    "exit": 0.05199771060410068,
+    "outcome": "SL"
   }
 ]

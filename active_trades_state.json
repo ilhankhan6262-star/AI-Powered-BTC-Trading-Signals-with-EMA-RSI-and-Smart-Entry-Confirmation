@@ -116,7 +116,7 @@
     "SIMPLE_PULLBACK:BTCUSDT:SHORT": 1797400852,
     "SIMPLE_PULLBACK:ADAUSDT:SHORT": 1796991376,
     "SIMPLE_PULLBACK:ANTUSDT:SHORT": 1796977561,
-    "SIMPLE_PULLBACK:DOGEUSDT:SHORT": 1796991376,
+    "SIMPLE_PULLBACK:DOGEUSDT:SHORT": 1798299957,
     "SIMPLE_PULLBACK:ANTUSDT:LONG": 1798214473,
     "SIMPLE_PULLBACK:BTCUSDT:LONG": 1798150545,
     "SIMPLE_PULLBACK:ZECUSDT:SHORT": 1797426948,
@@ -152,7 +152,7 @@
     "tp3": 333.32834543995403,
     "be_alerted": true,
     "tp2_alerted": false,
-    "last_ts": 1798298100000,
+    "last_ts": 1798299000000,
     "tp1_recorded": true
   },
   "SIMPLE_PULLBACK:POWERUSDT:SHORT:1797505200000": {
@@ -164,7 +164,7 @@
     "tp1": 0.09861978157117594,
     "tp2": 0.07720630261862657,
     "be_alerted": false,
-    "last_ts": 1798298100000,
+    "last_ts": 1798299000000,
     "tp1_recorded": false
   },
   "SIMPLE_PULLBACK:CLUSDT:SHORT:1798133400000": {
@@ -175,7 +175,7 @@
     "tp1": 80.330947962081,
     "tp2": 79.94224660346832,
     "be_alerted": false,
-    "last_ts": 1798298100000
+    "last_ts": 1798299000000
   },
   "SIMPLE_PULLBACK:SOLUSDT:SHORT:1798283700000": {
     "symbol": "SOLUSDT",
@@ -185,7 +185,7 @@
     "tp1": 59.40140587709803,
     "tp2": 59.04700979516338,
     "be_alerted": false,
-    "last_ts": 1798298100000
+    "last_ts": 1798299000000
   },
   "SIMPLE_PULLBACK:SKYAIUSDT:LONG:1798295400000": {
     "symbol": "SKYAIUSDT",
@@ -195,16 +195,16 @@
     "tp1": 0.11299845333886636,
     "tp2": 0.11801075556477726,
     "be_alerted": false,
-    "last_ts": 1798298100000
+    "last_ts": 1798299000000
   },
-  "SIMPLE_PULLBACK:ZECUSDT:LONG:1798297200000": {
-    "symbol": "ZECUSDT",
-    "side": "LONG",
-    "entry": 809.74,
-    "sl": 804.4009424255901,
-    "tp1": 816.1468690892918,
-    "tp2": 820.4181151488198,
+  "SIMPLE_PULLBACK:DOGEUSDT:SHORT:1798299000000": {
+    "symbol": "DOGEUSDT",
+    "side": "SHORT",
+    "entry": 0.04928,
+    "sl": 0.049554904558757176,
+    "tp1": 0.048950114529491384,
+    "tp2": 0.04873019088248564,
     "be_alerted": false,
-    "last_ts": 1798298100000
+    "last_ts": 1798299000000
   }
 }

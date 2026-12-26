@@ -869,5 +869,13 @@
     "entry": 1577.9,
     "exit": 1577.9,
     "outcome": "TP1"
+  },
+  {
+    "ts": 1798320653,
+    "symbol": "DOGEUSDT",
+    "side": "SHORT",
+    "entry": 0.04928,
+    "exit": 0.04873019088248564,
+    "outcome": "TP2"
   }
 ]

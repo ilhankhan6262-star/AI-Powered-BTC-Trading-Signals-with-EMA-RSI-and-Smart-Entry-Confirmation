@@ -151,7 +151,7 @@
     "tp3": 333.32834543995403,
     "be_alerted": true,
     "tp2_alerted": false,
-    "last_ts": 1798254000000,
+    "last_ts": 1798254900000,
     "tp1_recorded": true
   },
   "SIMPLE_PULLBACK:POWERUSDT:SHORT:1797505200000": {
@@ -163,7 +163,7 @@
     "tp1": 0.09861978157117594,
     "tp2": 0.07720630261862657,
     "be_alerted": false,
-    "last_ts": 1798254000000,
+    "last_ts": 1798254900000,
     "tp1_recorded": false
   },
   "SIMPLE_PULLBACK:CLUSDT:SHORT:1798133400000": {
@@ -174,7 +174,7 @@
     "tp1": 80.330947962081,
     "tp2": 79.94224660346832,
     "be_alerted": false,
-    "last_ts": 1798254000000
+    "last_ts": 1798254900000
   },
   "SIMPLE_PULLBACK:ANTUSDT:LONG:1798213500000": {
     "symbol": "ANTUSDT",
@@ -184,7 +184,7 @@
     "tp1": 158.32818289338238,
     "tp2": 158.86030482230396,
     "be_alerted": true,
-    "last_ts": 1798254000000
+    "last_ts": 1798254900000
   },
   "SIMPLE_PULLBACK:CATIUSDT:LONG:1798250400000": {
     "symbol": "CATIUSDT",
@@ -194,6 +194,6 @@
     "tp1": 0.05904274727507918,
     "tp2": 0.061604578791798634,
     "be_alerted": false,
-    "last_ts": 1798254000000
+    "last_ts": 1798254900000
   }
 }

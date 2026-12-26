@@ -813,5 +813,21 @@
     "entry": 0.816,
     "exit": 0.816,
     "outcome": "TP1"
+  },
+  {
+    "ts": 1798254072,
+    "symbol": "ETHUSDT",
+    "side": "LONG",
+    "entry": 1590.32,
+    "exit": 1574.2567187224931,
+    "outcome": "SL"
+  },
+  {
+    "ts": 1798254073,
+    "symbol": "DOGEUSDT",
+    "side": "LONG",
+    "entry": 0.05032,
+    "exit": 0.049885394509125734,
+    "outcome": "SL"
   }
 ]

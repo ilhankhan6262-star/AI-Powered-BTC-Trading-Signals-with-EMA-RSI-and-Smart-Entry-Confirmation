@@ -877,5 +877,21 @@
     "entry": 0.04928,
     "exit": 0.04873019088248564,
     "outcome": "TP2"
+  },
+  {
+    "ts": 1798334144,
+    "symbol": "SUIUSDT",
+    "side": "SHORT",
+    "entry": 0.5689,
+    "exit": 0.5624798413859899,
+    "outcome": "TP2"
+  },
+  {
+    "ts": 1798334144,
+    "symbol": "SKYAIUSDT",
+    "side": "LONG",
+    "entry": 0.10548,
+    "exit": 0.10548,
+    "outcome": "TP1"
   }
 ]

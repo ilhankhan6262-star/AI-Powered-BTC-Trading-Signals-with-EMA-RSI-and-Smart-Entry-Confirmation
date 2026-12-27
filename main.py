@@ -12,7 +12,7 @@ import pandas as pd
 import numpy as np
 
 # SIMPLE TREND PULLBACK BOT v8.3 | Bitget USDT-M Futures | ALERT ONLY
-# 15M close: EMA50/200 trend + EMA21 pullback + RSI + candle/volume, ATR SL, TP1 1.2R, TP2 2.0R
+# 15M close + 1H trend filter: EMA50/200 trend + EMA21 pullback + RSI + candle/volume, ATR SL, TP1 1.2R, TP2 2.0R
 
 BASE_URL = "https://api.bitget.com"
 PRODUCT_TYPE = "USDT-FUTURES"
@@ -26,14 +26,16 @@ TOKEN = (os.getenv("TELEGRAM_BOT_TOKEN") or os.getenv("TELEGRAM_TOKEN") or "").s
 CHAT_ID = (os.getenv("TELEGRAM_CHAT_ID") or os.getenv("CHAT_ID") or "").strip()
 
 GOLD = "XAUUSDT"
-TOP_N = 6
+TOP_N = 9
 MIN_QUOTE_VOLUME = float(os.getenv("MIN_QUOTE_VOLUME", "10000000"))
 CANDLE_LIMIT = 1000
+H1_CANDLE_LIMIT = 300
 MAX_WORKERS = max(1, int(os.getenv("MAX_WORKERS", "2")))
 API_INTERVAL = float(os.getenv("API_MIN_INTERVAL", "0.35"))
 DIRECTION_COOLDOWN_SEC = int(os.getenv("DIRECTION_COOLDOWN_SEC", "5400"))
 ASTRO_COOLDOWN_SEC = int(os.getenv("ASTRO_COOLDOWN_SEC", str(24 * 3600)))
 MAX_SIGNAL_AGE_SEC = int(os.getenv("MAX_SIGNAL_AGE_SEC", "600"))
+REQUIRE_1H_TREND = os.getenv("REQUIRE_1H_TREND", "true").strip().lower() in ("1", "true", "yes")
 TIMEOUT = 20
 RETRIES = 4
 
@@ -50,7 +52,10 @@ GOLD_MIN_SL_PCT = float(os.getenv("GOLD_MIN_SL_PCT", "0.0015"))
 RR_TP1 = float(os.getenv("RR_TP1", "1.2"))
 RR_TP2 = float(os.getenv("RR_TP2", "2.0"))
 
-PREFERRED = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "SUIUSDT", "XRPUSDT", "BNBUSDT"]
+PREFERRED = [
+    "BTCUSDT", "ETHUSDT", "SOLUSDT", "SUIUSDT", "XRPUSDT", "BNBUSDT",
+    "ZECUSDT", "DOGEUSDT", "PEPEUSDT"
+]
 EXCLUDED_BASES = {"USDT", "USDC", "BUSD", "FDUSD", "TUSD", "USDE", "DAI",
                   "USDD", "UST", "EUR", "GBP", "JPY", "XAG"}
 BLOCKED_BASES = set("""
@@ -157,22 +162,35 @@ def add_indicators(df):
     return df
 
 
-def fetch_candles(symbol, granularity="15m", limit=CANDLE_LIMIT):
+def fetch_candles(symbol, granularity="15m", limit=CANDLE_LIMIT, min_rows=210):
+    intervals = {"15m": 900_000, "1H": 3_600_000}
+    step_ms = intervals.get(granularity, 900_000)
     data = api_get("/api/v2/mix/market/candles", {
         "symbol": symbol, "productType": PRODUCT_TYPE,
         "granularity": granularity, "limit": str(limit)})
     if not data:
-        raise RuntimeError(f"No candle data: {symbol}")
+        raise RuntimeError(f"No candle data: {symbol} {granularity}")
     rows = [[int(r[0]), *map(float, r[1:6])] for r in data if len(r) >= 6]
     df = pd.DataFrame(rows, columns=["timestamp", "open", "high", "low", "close", "volume"])
-    df = df.sort_values("timestamp")
-    df = df[df.timestamp + 900_000 <= int(time.time() * 1000)]
-    if len(df) < 210:
-        raise RuntimeError(f"Not enough closed candles for {symbol}: {len(df)}")
+    df = df.drop_duplicates("timestamp").sort_values("timestamp")
+    df = df[df.timestamp + step_ms <= int(time.time() * 1000)]
+    if len(df) < min_rows:
+        raise RuntimeError(f"Not enough closed candles for {symbol} {granularity}: {len(df)}")
     return add_indicators(df.reset_index(drop=True))
 
 
-def analyze_symbol(symbol, d15, funding_rate):
+def get_h1_trend(d1h):
+    if d1h is None or len(d1h) < 205:
+        return "NEUTRAL", "1H Unverified"
+    c1h = d1h.iloc[-1]
+    if float(c1h.ema50) > float(c1h.ema200):
+        return "BULLISH", "1H Bullish (EMA50 > EMA200)"
+    if float(c1h.ema50) < float(c1h.ema200):
+        return "BEARISH", "1H Bearish (EMA50 < EMA200)"
+    return "NEUTRAL", "1H Mixed/Neutral"
+
+
+def analyze_symbol(symbol, d15, funding_rate, d1h=None):
     c = d15.iloc[-1]
     swing = d15.iloc[-SWING_LOOKBACK:]
     entry = float(c.close)
@@ -190,6 +208,15 @@ def analyze_symbol(symbol, d15, funding_rate):
         side, sign = "SHORT", -1
     else:
         return [], {"no_trend_or_pullback": 1}
+
+    h1_bias, h1_label = get_h1_trend(d1h)
+    if REQUIRE_1H_TREND:
+        if h1_bias == "NEUTRAL":
+            return [], {"h1_unavailable_skip": 1}
+        if side == "LONG" and h1_bias != "BULLISH":
+            return [], {"h1_trend_mismatch_skip": 1}
+        if side == "SHORT" and h1_bias != "BEARISH":
+            return [], {"h1_trend_mismatch_skip": 1}
 
     if abs(ema50 - ema200) / max(entry, 1e-8) < MIN_EMA_SPREAD_PCT:
         return [], {"flat_trend_chop_skip": 1}
@@ -211,7 +238,7 @@ def analyze_symbol(symbol, d15, funding_rate):
         "tp2": entry + sign * RR_TP2 * risk,
         "candle_ts": int(c.timestamp), "rsi15": rsi,
         "volume_ratio15": float(c.volume_ratio), "ema21": ema21,
-        "trend_label": trend, "funding_rate": funding_rate,
+        "trend_label": trend, "h1_trend": h1_label, "funding_rate": funding_rate,
     }
     return [signal], {}
 
@@ -371,6 +398,7 @@ def signal_message(s):
         f"🎯 TREND PULLBACK SIGNAL (15M CLOSE)\n\n"
         f"Coin: {s['symbol']} ({icon})\n"
         f"Trend: {s['trend_label']}\n"
+        f"1H: {s.get('h1_trend', '1H Unverified')}\n"
         f"EMA21: {fmt(s['ema21'])}\n\n"
         f"Entry: {fmt(s['entry'])}\n"
         f"Stop Loss: {fmt(s['sl'])}\n"
@@ -396,9 +424,19 @@ def send_telegram(message):
         return False
 
 
+def fetch_symbol_bundle(symbol):
+    d15 = fetch_candles(symbol, "15m", limit=CANDLE_LIMIT, min_rows=210)
+    d1h = None
+    try:
+        d1h = fetch_candles(symbol, "1H", limit=H1_CANDLE_LIMIT, min_rows=205)
+    except Exception as exc:
+        log.warning("1H fetch failed for %s: %s", symbol, exc)
+    return d15, d1h
+
+
 # ---------------- MAIN ----------------
 def main():
-    log.info("Running Simple Trend Pullback Bot v8.3")
+    log.info("Running Simple Trend Pullback Bot v8.3 (REQUIRE_1H_TREND=%s)", REQUIRE_1H_TREND)
     try:
         contracts, tickers = get_contracts_tickers()
         symbols = select_symbols(contracts, tickers)
@@ -418,7 +456,7 @@ def main():
 
     frames = {}
     with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
-        futures = {pool.submit(fetch_candles, s): s for s in symbols}
+        futures = {pool.submit(fetch_symbol_bundle, s): s for s in symbols}
         for f in as_completed(futures):
             try:
                 frames[futures[f]] = f.result()
@@ -426,7 +464,7 @@ def main():
                 log.warning("Failed processing %s: %s", futures[f], exc)
 
     price_map, skips, sent = {}, {}, 0
-    for symbol, df in frames.items():
+    for symbol, (df, d1h) in frames.items():
         c = df.iloc[-1]
         price_map[symbol] = {"close": float(c.close), "atr15": float(c.atr), "rsi": float(c.rsi),
                              "ema50": float(c.ema50), "ema200": float(c.ema200)}
@@ -439,7 +477,7 @@ def main():
         for alert in alerts:
             send_telegram(alert)
 
-        signals, reasons = analyze_symbol(symbol, df, funding_map.get(symbol, 0.0))
+        signals, reasons = analyze_symbol(symbol, df, funding_map.get(symbol, 0.0), d1h=d1h)
         for k, v in reasons.items():
             skips[k] = skips.get(k, 0) + v
 

@@ -153,8 +153,9 @@
     "tp3": 333.32834543995403,
     "be_alerted": true,
     "tp2_alerted": false,
-    "last_ts": 1798385400000,
-    "tp1_recorded": true
+    "last_ts": 1798386300000,
+    "tp1_recorded": true,
+    "hit": 1
   },
   "SIMPLE_PULLBACK:POWERUSDT:SHORT:1797505200000": {
     "symbol": "POWERUSDT",
@@ -165,8 +166,10 @@
     "tp1": 0.09861978157117594,
     "tp2": 0.07720630261862657,
     "be_alerted": false,
-    "last_ts": 1798385400000,
-    "tp1_recorded": false
+    "last_ts": 1798386300000,
+    "tp1_recorded": false,
+    "init_sl": 0.1575068486906867,
+    "hit": 0
   },
   "SIMPLE_PULLBACK:CLUSDT:SHORT:1798133400000": {
     "symbol": "CLUSDT",
@@ -176,7 +179,9 @@
     "tp1": 80.330947962081,
     "tp2": 79.94224660346832,
     "be_alerted": false,
-    "last_ts": 1798385400000
+    "last_ts": 1798386300000,
+    "init_sl": 81.39987669826584,
+    "hit": 0
   },
   "SIMPLE_PULLBACK:BTCUSDT:LONG:1798380000000": {
     "symbol": "BTCUSDT",
@@ -186,7 +191,9 @@
     "tp1": 50554.466396195385,
     "tp2": 51054.377326992304,
     "be_alerted": false,
-    "last_ts": 1798385400000
+    "last_ts": 1798386300000,
+    "init_sl": 49179.711336503846,
+    "hit": 0
   },
   "SIMPLE_PULLBACK:ETHUSDT:LONG:1798380000000": {
     "symbol": "ETHUSDT",
@@ -196,6 +203,8 @@
     "tp1": 1628.0358147684228,
     "tp2": 1651.313024614038,
     "be_alerted": false,
-    "last_ts": 1798385400000
+    "last_ts": 1798386300000,
+    "init_sl": 1564.0234876929808,
+    "hit": 0
   }
 }

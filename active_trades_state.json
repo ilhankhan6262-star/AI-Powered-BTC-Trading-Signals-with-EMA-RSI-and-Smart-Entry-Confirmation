@@ -139,7 +139,8 @@
     "SIMPLE_PULLBACK:SKYAIUSDT:SHORT": 1798130760,
     "SIMPLE_PULLBACK:CLUSDT:SHORT": 1798134344,
     "SIMPLE_PULLBACK:CATIUSDT:LONG": 1798251343,
-    "SIMPLE_PULLBACK:SKYAIUSDT:LONG": 1798296346
+    "SIMPLE_PULLBACK:SKYAIUSDT:LONG": 1798296346,
+    "SIMPLE_PULLBACK:SUIUSDT:SHORT": 1798330548
   },
   "SWING:BNBUSDT:SHORT:1796367600000": {
     "symbol": "BNBUSDT",
@@ -152,7 +153,7 @@
     "tp3": 333.32834543995403,
     "be_alerted": true,
     "tp2_alerted": false,
-    "last_ts": 1798328700000,
+    "last_ts": 1798329600000,
     "tp1_recorded": true
   },
   "SIMPLE_PULLBACK:POWERUSDT:SHORT:1797505200000": {
@@ -164,7 +165,7 @@
     "tp1": 0.09861978157117594,
     "tp2": 0.07720630261862657,
     "be_alerted": false,
-    "last_ts": 1798328700000,
+    "last_ts": 1798329600000,
     "tp1_recorded": false
   },
   "SIMPLE_PULLBACK:CLUSDT:SHORT:1798133400000": {
@@ -175,7 +176,7 @@
     "tp1": 80.330947962081,
     "tp2": 79.94224660346832,
     "be_alerted": false,
-    "last_ts": 1798328700000
+    "last_ts": 1798329600000
   },
   "SIMPLE_PULLBACK:SKYAIUSDT:LONG:1798295400000": {
     "symbol": "SKYAIUSDT",
@@ -185,6 +186,16 @@
     "tp1": 0.11299845333886636,
     "tp2": 0.11801075556477726,
     "be_alerted": true,
-    "last_ts": 1798328700000
+    "last_ts": 1798329600000
+  },
+  "SIMPLE_PULLBACK:SUIUSDT:SHORT:1798329600000": {
+    "symbol": "SUIUSDT",
+    "side": "SHORT",
+    "entry": 0.5689,
+    "sl": 0.572110079307005,
+    "tp1": 0.565047904831594,
+    "tp2": 0.5624798413859899,
+    "be_alerted": false,
+    "last_ts": 1798329600000
   }
 }

@@ -156,7 +156,7 @@
     "last_ts": 1798481700000,
     "tp1_recorded": true,
     "hit": 1,
-    "last_checked_ts": 1798486200000
+    "last_checked_ts": 1798487100000
   },
   "SIMPLE_PULLBACK:POWERUSDT:SHORT:1797505200000": {
     "symbol": "POWERUSDT",
@@ -171,7 +171,7 @@
     "tp1_recorded": false,
     "init_sl": 0.1575068486906867,
     "hit": 0,
-    "last_checked_ts": 1798486200000
+    "last_checked_ts": 1798487100000
   },
   "SIMPLE_PULLBACK:XAUUSDT:SHORT:1798467300000": {
     "symbol": "XAUUSDT",
@@ -184,6 +184,6 @@
     "init_sl": 3607.915983341237,
     "hit": 0,
     "last_ts": 1798481700000,
-    "last_checked_ts": 1798486200000
+    "last_checked_ts": 1798487100000
   }
 }

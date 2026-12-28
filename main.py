@@ -83,7 +83,7 @@ RR_TP2 = float(os.getenv("RR_TP2", "2.0"))
 
 PREFERRED = [
     "BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT",
-    "DOGEUSDT", "ADAUSDT", "AVAXUSDT", "LINKUSDT", "LTCUSDT"
+    "DOGEUSDT", "ADAUSDT", "AVAXUSDT", "ZECUSDT", "SUIUSDT"
 ]
 
 EXCLUDED_BASES = {
@@ -248,29 +248,21 @@ def select_symbols(contracts=None, tickers=None):
     ticker_map = {str(t.get("symbol", "")).upper(): t for t in tickers if t.get("symbol")}
 
     gold_ok = bool(GOLD in contract_map and GOLD in ticker_map)
-    ranked = []
+    selected = []
 
-    for symbol, contract in contract_map.items():
-        if symbol == GOLD or not valid_crypto_contract(contract):
-            continue
+    for symbol in PREFERRED:
+        if len(selected) >= TOP_N:
+            break
+        contract = contract_map.get(symbol)
         ticker = ticker_map.get(symbol)
-        if not ticker:
+        if not contract or not ticker or not valid_crypto_contract(contract):
             continue
         try:
             volume = float(ticker.get("quoteVolume", 0) or 0)
             price = float(ticker.get("lastPr", 0) or 0)
         except (TypeError, ValueError):
             continue
-
-        if price > 0 and volume >= MIN_QUOTE_VOLUME:
-            ranked.append((symbol, volume))
-
-    ranked_dict = dict(ranked)
-    selected = [s for s in PREFERRED if s in ranked_dict][:TOP_N]
-    for symbol, volume in sorted(ranked, key=lambda x: x[1], reverse=True):
-        if len(selected) >= TOP_N:
-            break
-        if symbol not in selected:
+        if price > 0 and volume >= MIN_QUOTE_VOLUME and symbol not in selected:
             selected.append(symbol)
 
     return ([GOLD] if gold_ok else []) + selected
@@ -510,7 +502,27 @@ def compute_astro_watch_windows(symbol, close_price, atr_val, now_ts=None):
     }
 
 
-def build_astro_watch_message(watch):
+def build_astro_watch_message(watch, info, funding):
+    price, atr, rsi = info["close"], info["atr15"], info["rsi"]
+    if info["ema50"] > info["ema200"] and price >= info["ema50"]:
+        tech = "BULLISH"
+    elif info["ema50"] < info["ema200"] and price <= info["ema50"]:
+        tech = "BEARISH"
+    else:
+        tech = "MIXED / RANGE"
+    if (watch["bias"], tech) in (("LONG", "BULLISH"), ("SHORT", "BEARISH")):
+        align = "Astro + Trend ek rukh mein hain, phir bhi confirmation zaroori."
+    elif tech == "MIXED / RANGE":
+        align = "Market range mein hai, confirmation ka intezar behtar."
+    else:
+        align = "Astro aur trend alag rukh mein hain, fakeouts ka khayal rakhein."
+    if rsi >= 68:
+        momentum = f"RSI {rsi:.1f} high zone mein, pullback aa sakta hai."
+    elif rsi <= 32:
+        momentum = f"RSI {rsi:.1f} low zone mein, bounce aa sakta hai."
+    else:
+        momentum = f"RSI {rsi:.1f} neutral."
+    band = atr * math.sqrt(96) * 0.65
     return (
         f"🔮 ASTRO WATCH (OBSERVATION ONLY — NOT A TRADE SIGNAL)\n\n"
         f"Coin: {watch['symbol']} ({watch['bias']} Bias)\n"
@@ -519,11 +531,17 @@ def build_astro_watch_message(watch):
         f"7-Day (1 Hafta) Rough Est. Level: {fmt(watch['est_7d_level'])}\n"
         f"15-Day Rough Est. Level: {fmt(watch['est_15d_level'])}\n\n"
         f"Note: Yeh sirf time/cycle observation aur rough volatility estimate hai; "
-        f"asli trades Simple Trend Pullback (15M Close) setup par hi depend karte hain."
+        f"asli trades Simple Trend Pullback (15M Close) setup par hi depend karte hain.\n\n"
+        f"🧭 OUTLOOK (ROUGH ESTIMATE)\n"
+        f"• Tech (15M): {tech}\n"
+        f"• 24H Band: {fmt(max(1e-8, price - band))} – {fmt(price + band)}\n"
+        f"• Alignment: {align}\n"
+        f"• Momentum: {momentum}\n"
+        f"• Funding: {funding * 100:.4f}%"
     )
 
 
-def run_astro_watch_check(symbols, price_map, now_ts):
+def run_astro_watch_check(symbols, price_map, now_ts, funding_map):
     if not symbols or not price_map:
         return 0
     astro_state = load_state(ASTRO_STATE_FILE, dict)
@@ -554,7 +572,7 @@ def run_astro_watch_check(symbols, price_map, now_ts):
         last_ts = int(last_entry.get("ts", 0) or 0)
 
     if watch["window_id"] != last_win and (now_ts - last_ts) >= ASTRO_COOLDOWN_SEC:
-        if send_telegram(build_astro_watch_message(watch)):
+        if send_telegram(build_astro_watch_message(watch, p_info, funding_map.get(ref_sym, 0.0))):
             astro_state[state_key] = {"window_id": watch["window_id"], "ts": now_ts}
             changed = True
             sent += 1
@@ -759,6 +777,9 @@ def process_symbol(symbol, funding_map):
         price_info = {
             "close": float(c15.close),
             "atr15": float(c15.atr),
+            "rsi": float(c15.rsi),
+            "ema50": float(c15.ema50),
+            "ema200": float(c15.ema200),
             "candles": d15[["timestamp", "high", "low", "close"]],
         }
         return symbol, signals, reasons, price_info
@@ -878,7 +899,7 @@ def main():
                 signal["rsi15"], signal["volume_ratio15"],
             )
 
-    astro_sent = run_astro_watch_check(symbols, latest_price_map, now_ts)
+    astro_sent = run_astro_watch_check(symbols, latest_price_map, now_ts, funding_map)
     log.info("Astro watch check completed (7D + 15D). Sent=%d [Observation Only]", astro_sent)
 
     active_skips = {k: v for k, v in total_reasons.items() if v > 0}

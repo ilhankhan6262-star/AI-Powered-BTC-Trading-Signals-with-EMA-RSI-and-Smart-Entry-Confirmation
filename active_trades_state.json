@@ -156,7 +156,7 @@
     "last_ts": 1798481700000,
     "tp1_recorded": true,
     "hit": 1,
-    "last_checked_ts": 1798498800000
+    "last_checked_ts": 1798499700000
   },
   "SIMPLE_PULLBACK:POWERUSDT:SHORT:1797505200000": {
     "symbol": "POWERUSDT",
@@ -171,30 +171,6 @@
     "tp1_recorded": false,
     "init_sl": 0.1575068486906867,
     "hit": 0,
-    "last_checked_ts": 1798498800000
-  },
-  "SIMPLE_PULLBACK:XAUUSDT:SHORT:1798467300000": {
-    "symbol": "XAUUSDT",
-    "side": "SHORT",
-    "entry": 3597.88,
-    "sl": 3607.915983341237,
-    "tp1": 3588.0283933364944,
-    "tp2": 3581.8683933364946,
-    "tp3": 3575.7083933364947,
-    "init_sl": 3607.915983341237,
-    "hit": 0,
-    "last_ts": 1798481700000,
-    "last_checked_ts": 1798498800000
-  },
-  "SIMPLE_PULLBACK:DOGEUSDT:SHORT:1798494300000": {
-    "symbol": "DOGEUSDT",
-    "engine": "SIMPLE_PULLBACK",
-    "side": "SHORT",
-    "entry": 0.04692,
-    "sl": 0.04728704785227081,
-    "tp1": 0.04647954257727504,
-    "tp2": 0.046185904295458394,
-    "be_alerted": false,
-    "last_checked_ts": 1798498800000
+    "last_checked_ts": 1798499700000
   }
 }

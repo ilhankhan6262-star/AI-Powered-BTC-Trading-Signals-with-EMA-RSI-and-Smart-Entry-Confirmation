@@ -2,5 +2,8 @@
   "ASTRO:BTCUSDT": {
     "window_id": "2026-W3-SHORT",
     "ts": 1798484465
-  }
+  },
+  "last_window_id": "2026-W3-SHORT",
+  "last_sent_ts": 1798525843,
+  "last_bias": "SHORT"
 }

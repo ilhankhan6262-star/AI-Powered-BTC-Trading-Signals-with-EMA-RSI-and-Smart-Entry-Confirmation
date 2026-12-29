@@ -977,5 +977,22 @@
     "entry": 48716.1,
     "exit": 49142.563926908406,
     "outcome": "SL"
+  },
+  {
+    "symbol": "ZECUSDT",
+    "side": "LONG",
+    "entry": 821.12,
+    "sl": 808.0,
+    "tp1": 836.864,
+    "tp2": 847.36,
+    "ema21": 819.7093407571093,
+    "rsi": 52.772641425928796,
+    "vol_ratio": 1.3639052292543303,
+    "funding": 0.01,
+    "opened_ts": 1798533939,
+    "engine": "SIMPLE_PULLBACK",
+    "status": "TP2",
+    "tp1_hit": false,
+    "closed_ts": 1798555540
   }
 ]

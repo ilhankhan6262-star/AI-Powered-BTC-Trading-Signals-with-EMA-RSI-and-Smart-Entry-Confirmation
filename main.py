@@ -11,7 +11,7 @@ import pandas as pd
 import numpy as np
 
 # =========================
-# CONFIG (v8.5 BALANCED)
+# CONFIG (v8.5 BALANCED - NO SL COOLDOWN)
 # =========================
 VERSION = "v8.5"
 LOG_LEVEL = logging.INFO
@@ -73,7 +73,6 @@ SWING_LOOKBACK = 6
 
 # Cooldowns
 SIGNAL_COOLDOWN_SEC = 2 * 3600      # 2h per symbol+side after signal
-SL_COOLDOWN_SEC = 6 * 3600          # 6h per symbol+side after SL hit
 ASTRO_COOLDOWN_SEC = 24 * 3600      # 24h guard for astro watch
 
 # =========================
@@ -329,8 +328,6 @@ def update_active_trades(
                         tr["closed_ts"] = now_ts
                         history.append(tr)
                         to_remove.append(key)
-                        if result == "SL":
-                            bot_state.setdefault("sl_cooldowns", {})[f"{symbol}:{side}"] = now_ts + SL_COOLDOWN_SEC
                         break
                     if hi >= tp2:
                         tr["status"] = "TP2"
@@ -350,8 +347,6 @@ def update_active_trades(
                         tr["closed_ts"] = now_ts
                         history.append(tr)
                         to_remove.append(key)
-                        if result == "SL":
-                            bot_state.setdefault("sl_cooldowns", {})[f"{symbol}:{side}"] = now_ts + SL_COOLDOWN_SEC
                         break
                     if lo <= tp2:
                         tr["status"] = "TP2"
@@ -494,15 +489,10 @@ def check_symbol(symbol: str, bot_state: dict) -> Tuple[Optional[dict], Optional
         if h1_trend != side:
             return None, "h1_trend_mismatch"
 
-    # 3. Cooldowns (signal + post-SL block)
+    # 3. Signal cooldown only (post-SL cooldown removed)
     now_ts = int(time.time())
     cd_key = f"{symbol}:{side}"
-    sl_cooldowns = bot_state.get("sl_cooldowns", {}) if isinstance(bot_state.get("sl_cooldowns"), dict) else {}
     sig_cooldowns = bot_state.get("signal_cooldowns", {}) if isinstance(bot_state.get("signal_cooldowns"), dict) else {}
-
-    sl_until = int(sl_cooldowns.get(cd_key, 0) or 0)
-    if now_ts < sl_until:
-        return None, "sl_cooldown"
 
     last_sig_ts = int(sig_cooldowns.get(cd_key, 0) or 0)
     if now_ts - last_sig_ts < SIGNAL_COOLDOWN_SEC:
@@ -592,7 +582,7 @@ def summarize_history(history: list) -> str:
 
 
 def main():
-    logger.info(f"Running Simple Trend Pullback Bot {VERSION} (15M Close + 1H Align)")
+    logger.info(f"Running Simple Trend Pullback Bot {VERSION} (15M Close + 1H Align, No SL Cooldown)")
 
     bot_state = load_json(BOT_STATE_FILE, {})
     active_trades = load_json(ACTIVE_TRADES_FILE, {})
@@ -605,7 +595,7 @@ def main():
     if not isinstance(trade_history, list):
         trade_history = []
 
-    # 1. Update open trades first (tracks TP/SL/BE & sets 6h SL cooldown)
+    # 1. Update open trades first (tracks TP/SL/BE)
     active_trades, trade_history, bot_state = update_active_trades(
         active_trades, trade_history, bot_state
     )

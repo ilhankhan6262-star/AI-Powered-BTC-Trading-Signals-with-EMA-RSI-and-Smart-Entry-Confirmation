@@ -959,5 +959,14 @@
     "entry": 0.04692,
     "exit": 0.04728704785227081,
     "outcome": "SL"
+  },
+  {
+    "ts": 1798512342,
+    "symbol": "DOGEUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "SHORT",
+    "entry": 0.04714,
+    "exit": 0.04750213367186912,
+    "outcome": "SL"
   }
 ]

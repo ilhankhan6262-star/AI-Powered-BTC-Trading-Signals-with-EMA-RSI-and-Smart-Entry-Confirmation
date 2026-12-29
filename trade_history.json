@@ -968,5 +968,14 @@
     "entry": 0.04714,
     "exit": 0.04750213367186912,
     "outcome": "SL"
+  },
+  {
+    "ts": 1798515946,
+    "symbol": "BTCUSDT",
+    "engine": "SIMPLE_PULLBACK",
+    "side": "SHORT",
+    "entry": 48716.1,
+    "exit": 49142.563926908406,
+    "outcome": "SL"
   }
 ]

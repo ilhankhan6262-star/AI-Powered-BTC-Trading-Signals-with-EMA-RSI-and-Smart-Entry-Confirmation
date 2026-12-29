@@ -45,5 +45,21 @@
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
     "tp1_hit": false
+  },
+  "XAUUSDT:1798586137": {
+    "symbol": "XAUUSDT",
+    "side": "SHORT",
+    "entry": 3548.77,
+    "sl": 3553.806963856964,
+    "tp1": 3542.725643371643,
+    "tp2": 3538.6960722860717,
+    "ema21": 3553.2869305195372,
+    "rsi": 33.329748166257005,
+    "vol_ratio": 1.4560796293547302,
+    "funding": 0.0060999999999999995,
+    "opened_ts": 1798586137,
+    "engine": "SIMPLE_PULLBACK",
+    "status": "OPEN",
+    "tp1_hit": false
   }
 }

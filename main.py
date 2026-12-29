@@ -272,17 +272,42 @@ def enrich(df: pd.DataFrame) -> pd.DataFrame:
 def update_active_trades(
     active: dict, history: list, bot_state: dict
 ) -> Tuple[dict, list, dict]:
+    if not isinstance(active, dict):
+        active = {}
+    if not isinstance(history, list):
+        history = []
+    if not isinstance(bot_state, dict):
+        bot_state = {}
+
     now_ts = int(time.time())
     to_remove = []
 
     for key, tr in active.items():
-        symbol = tr["symbol"]
-        side = tr["side"]
-        sl = float(tr["sl"])
-        tp1 = float(tr["tp1"])
-        tp2 = float(tr["tp2"])
+        if not isinstance(tr, dict):
+            logger.warning(f"Dropping non-dict active trade entry: {key}")
+            to_remove.append(key)
+            continue
+
+        symbol = tr.get("symbol") or (key.split(":")[0] if ":" in str(key) else "")
+        side = tr.get("side")
+        if not symbol or side not in ("LONG", "SHORT"):
+            logger.warning(f"Dropping malformed active trade entry: {key}")
+            to_remove.append(key)
+            continue
+
+        try:
+            sl = float(tr["sl"])
+            tp1 = float(tr["tp1"])
+            tp2 = float(tr["tp2"])
+            entry = float(tr.get("entry", sl))
+        except (KeyError, TypeError, ValueError):
+            logger.warning(f"Dropping active trade with invalid levels: {key}")
+            to_remove.append(key)
+            continue
+
+        tr["symbol"] = symbol
         tp1_hit = bool(tr.get("tp1_hit", False))
-        opened_ts = int(tr.get("opened_ts", 0))
+        opened_ts = int(tr.get("opened_ts", 0) or 0)
 
         try:
             df = fetch_candles(symbol, "15m", 30)
@@ -316,7 +341,8 @@ def update_active_trades(
                     if not tp1_hit and hi >= tp1:
                         tp1_hit = True
                         tr["tp1_hit"] = True
-                        tr["sl"] = float(tr["entry"])  # Move SL to BE
+                        sl = entry
+                        tr["sl"] = entry  # Move SL to BE
                 else:  # SHORT
                     if hi >= sl:
                         result = "BE" if tp1_hit else "SL"
@@ -336,7 +362,8 @@ def update_active_trades(
                     if not tp1_hit and lo <= tp1:
                         tp1_hit = True
                         tr["tp1_hit"] = True
-                        tr["sl"] = float(tr["entry"])  # Move SL to BE
+                        sl = entry
+                        tr["sl"] = entry  # Move SL to BE
         except Exception as e:
             logger.warning(f"Trade track error for {symbol}: {e}")
 
@@ -380,12 +407,14 @@ def build_astro_watch_message(info: dict) -> str:
 
 def run_astro_watch_check() -> int:
     state = load_json(ASTRO_STATE_FILE, {})
+    if not isinstance(state, dict):
+        state = {}
     now_dt = datetime.now(timezone.utc)
     now_ts = int(now_dt.timestamp())
     info = compute_astro_watch_windows(now_dt)
 
     last_window = state.get("last_window_id")
-    last_sent_ts = int(state.get("last_sent_ts", 0))
+    last_sent_ts = int(state.get("last_sent_ts", 0) or 0)
 
     if last_window == info["window_id"]:
         return 0
@@ -468,11 +497,14 @@ def check_symbol(symbol: str, bot_state: dict) -> Tuple[Optional[dict], Optional
     # 3. Cooldowns (signal + post-SL block)
     now_ts = int(time.time())
     cd_key = f"{symbol}:{side}"
-    sl_until = int(bot_state.get("sl_cooldowns", {}).get(cd_key, 0))
+    sl_cooldowns = bot_state.get("sl_cooldowns", {}) if isinstance(bot_state.get("sl_cooldowns"), dict) else {}
+    sig_cooldowns = bot_state.get("signal_cooldowns", {}) if isinstance(bot_state.get("signal_cooldowns"), dict) else {}
+
+    sl_until = int(sl_cooldowns.get(cd_key, 0) or 0)
     if now_ts < sl_until:
         return None, "sl_cooldown"
 
-    last_sig_ts = int(bot_state.get("signal_cooldowns", {}).get(cd_key, 0))
+    last_sig_ts = int(sig_cooldowns.get(cd_key, 0) or 0)
     if now_ts - last_sig_ts < SIGNAL_COOLDOWN_SEC:
         return None, "signal_cooldown"
 
@@ -552,10 +584,10 @@ def format_signal_msg(sig: dict) -> str:
 
 
 def summarize_history(history: list) -> str:
-    tp1 = sum(1 for x in history if x.get("status") == "TP1")
-    tp2 = sum(1 for x in history if x.get("status") == "TP2")
-    be = sum(1 for x in history if x.get("status") == "BE")
-    sl = sum(1 for x in history if x.get("status") == "SL")
+    tp1 = sum(1 for x in history if isinstance(x, dict) and x.get("status") == "TP1")
+    tp2 = sum(1 for x in history if isinstance(x, dict) and x.get("status") == "TP2")
+    be = sum(1 for x in history if isinstance(x, dict) and x.get("status") == "BE")
+    sl = sum(1 for x in history if isinstance(x, dict) and x.get("status") == "SL")
     return f"SIMPLE_PULLBACK[TP1:{tp1} TP2:{tp2} BE:{be} SL:{sl}]"
 
 
@@ -565,6 +597,13 @@ def main():
     bot_state = load_json(BOT_STATE_FILE, {})
     active_trades = load_json(ACTIVE_TRADES_FILE, {})
     trade_history = load_json(TRADE_HISTORY_FILE, [])
+
+    if not isinstance(bot_state, dict):
+        bot_state = {}
+    if not isinstance(active_trades, dict):
+        active_trades = {}
+    if not isinstance(trade_history, list):
+        trade_history = []
 
     # 1. Update open trades first (tracks TP/SL/BE & sets 6h SL cooldown)
     active_trades, trade_history, bot_state = update_active_trades(

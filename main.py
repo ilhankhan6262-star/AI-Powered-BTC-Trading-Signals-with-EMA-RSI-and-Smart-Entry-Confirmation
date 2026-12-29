@@ -3,913 +3,608 @@ import json
 import time
 import math
 import logging
-import threading
 from datetime import datetime, timezone
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from typing import Dict, List, Optional, Tuple
 
 import requests
 import pandas as pd
 import numpy as np
 
+# =========================
+# CONFIG (v8.5 BALANCED)
+# =========================
+VERSION = "v8.5"
+LOG_LEVEL = logging.INFO
 
-# ============================================================
-# SIMPLE TREND PULLBACK BOT v8.4
-# Strategy on 15M Candle Close:
-# 1. Trend Filter: EMA(50) vs EMA(200)
-# 2. Pullback Zone: Touch/dip near EMA(21) with healthy RSI(14) + anti-chase guard
-# 3. Confirmation: pullback candle pehle + close previous high/low ke paar + volume
-# 4. Risk Management: ATR/swing SL (min % aur max ATR cap), TP1 (1.2R), TP2 (2.0R)
-# + Separate Observation-Only ASTRO_WATCH Alert (7D + 15D Rough Estimate)
-# Bitget USDT-M Futures | ALERT ONLY
-# ============================================================
+TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN", "").strip()
+CHAT_ID = os.getenv("CHAT_ID", "").strip()
 
-
-BASE_URL = "https://api.bitget.com"
+BITGET_BASE = "https://api.bitget.com"
 PRODUCT_TYPE = "USDT-FUTURES"
 
-STATE_FILE = os.getenv("STATE_FILE", "bot_state.json")
-ACTIVE_TRADES_FILE = os.getenv("ACTIVE_TRADES_FILE", "active_trades_state.json")
-TRADE_HISTORY_FILE = os.getenv("TRADE_HISTORY_FILE", "trade_history.json")
-ASTRO_STATE_FILE = os.getenv("ASTRO_STATE_FILE", "astro_watch_state.json")
-
-TOKEN = (
-    os.getenv("TELEGRAM_BOT_TOKEN")
-    or os.getenv("TELEGRAM_TOKEN")
-    or ""
-).strip()
-
-CHAT_ID = (
-    os.getenv("TELEGRAM_CHAT_ID")
-    or os.getenv("CHAT_ID")
-    or ""
-).strip()
-
+# Custom watchlist + Gold
 GOLD = "XAUUSDT"
-TOP_N = 10
-
-MIN_QUOTE_VOLUME = float(os.getenv("MIN_QUOTE_VOLUME", "10000000"))
-CANDLE_LIMIT = 300
-
-MAX_WORKERS = max(1, int(os.getenv("MAX_WORKERS", "2")))
-API_INTERVAL = float(os.getenv("API_MIN_INTERVAL", "0.35"))
-DIRECTION_COOLDOWN_SEC = int(os.getenv("DIRECTION_COOLDOWN_SEC", "5400"))
-ASTRO_COOLDOWN_SEC = int(os.getenv("ASTRO_COOLDOWN_SEC", str(24 * 3600)))
-
-TIMEOUT = 20
-RETRIES = 4
-
-
-# ============================================================
-# SIMPLE STRATEGY PARAMETERS (15M CLOSE)
-# ============================================================
-
-PULLBACK_TOLERANCE_ATR = float(os.getenv("PULLBACK_TOLERANCE_ATR", "0.30"))
-MAX_CHASE_ATR = float(os.getenv("MAX_CHASE_ATR", "0.80"))
-MIN_BODY_RATIO = float(os.getenv("MIN_BODY_RATIO", "0.45"))
-MIN_VOLUME_RATIO = float(os.getenv("MIN_VOLUME_RATIO", "1.00"))
-MAX_FUNDING_ABS = float(os.getenv("MAX_FUNDING_ABS", "0.0010"))
-
-SL_ATR_MULT = float(os.getenv("SL_ATR_MULT", "1.20"))
-MAX_SL_ATR_MULT = float(os.getenv("MAX_SL_ATR_MULT", "2.50"))
-MIN_SL_PCT = float(os.getenv("MIN_SL_PCT", "0.0050"))
-GOLD_MIN_SL_PCT = float(os.getenv("GOLD_MIN_SL_PCT", "0.0030"))
-RR_TP1 = float(os.getenv("RR_TP1", "1.2"))
-RR_TP2 = float(os.getenv("RR_TP2", "2.0"))
-
-
-# ============================================================
-# SYMBOL FILTERS
-# ============================================================
-
 PREFERRED = [
-    "BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT",
-    "DOGEUSDT", "ADAUSDT", "AVAXUSDT", "ZECUSDT", "SUIUSDT"
+    "BTCUSDT",
+    "ETHUSDT",
+    "BNBUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "ZECUSDT",
+    "SUIUSDT",
 ]
 
-EXCLUDED_BASES = {
-    "USDT", "USDC", "BUSD", "FDUSD", "TUSD", "USDE", "DAI",
-    "USDD", "UST", "EUR", "GBP", "JPY", "XAG"
-}
+# State files
+BOT_STATE_FILE = "bot_state.json"
+ACTIVE_TRADES_FILE = "active_trades_state.json"
+TRADE_HISTORY_FILE = "trade_history.json"
+ASTRO_STATE_FILE = "astro_watch_state.json"
 
-BLOCKED_BASES = set(
-    """
-    NVDA TSLA AAPL MSFT AMZN META GOOG GOOGL
-    SNDK SOXL SOXS SPCX KORU SNXX MU SKHY
-    SKHYNIX OPENAI QQQ MSTR AMD TQQQ SQQQ
-    UPRO SPXU UVXY SVXY LABU LABD NVDL NVDU
-    TSLL TSLS CONL CONI FNGU FNGD BITX ETHU
-    ETHD YINN YANG ARKK IWM SPY DIA VXX
-    """.split()
-)
+# Market filters
+MIN_QUOTE_VOLUME = 10_000_000  # 10M USDT 24h quote volume
+CANDLE_LIMIT_15M = 260
+CANDLE_LIMIT_1H = 240
 
-BLOCKED_SYMBOLS = {base + "USDT" for base in BLOCKED_BASES}
+# Strategy parameters (Balanced: Fewer SLs, good pullback entries)
+USE_1H_TREND_FILTER = True
+EMA_FAST = 21
+EMA_MID = 50
+EMA_SLOW = 200
 
-BLOCKED_TERMS = (
-    "tokenized stock", "tokenised stock", "stock token", "equity token",
-    "share token", "stock", "equity", "shares", "etf", "leveraged",
-    "inverse etf", "exchange traded fund", "ultra long", "ultra short",
-    "commodity", "forex"
-)
+RSI_PERIOD = 14
+RSI_SHORT_MAX = 48.0   # Avoid choppy >48 shorts
+RSI_SHORT_MIN = 28.0   # Avoid chasing oversold bottoms
+RSI_LONG_MIN = 52.0    # Avoid choppy <52 longs
+RSI_LONG_MAX = 72.0    # Avoid chasing overbought tops
 
-BLOCKED_SUFFIXES = (
-    "3LUSDT", "3SUSDT", "5LUSDT", "5SUSDT", "2LUSDT", "2SUSDT",
-    "BULLUSDT", "BEARUSDT", "UPUSDT", "DOWNUSDT"
-)
+VOL_MA_PERIOD = 20
+VOL_RATIO_MIN = 1.15
+MIN_BODY_RATIO = 0.45
 
+# Risk Management
+ATR_PERIOD = 14
+SL_ATR_MULT = 1.35
+TP1_R = 1.2
+TP2_R = 2.0
+SWING_LOOKBACK = 6
 
-# ============================================================
-# LOGGING AND SESSION
-# ============================================================
+# Cooldowns
+SIGNAL_COOLDOWN_SEC = 2 * 3600      # 2h per symbol+side after signal
+SL_COOLDOWN_SEC = 6 * 3600          # 6h per symbol+side after SL hit
+ASTRO_COOLDOWN_SEC = 24 * 3600      # 24h guard for astro watch
 
+# =========================
+# LOGGING
+# =========================
 logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s | %(levelname)s | %(message)s"
+    level=LOG_LEVEL,
+    format="%(asctime)s | %(levelname)s | %(message)s",
 )
-
-log = logging.getLogger("simple-pullback-bot")
-
-SESSION = requests.Session()
-SESSION.headers.update({"User-Agent": "SimplePullbackBot/8.4"})
-
-API_LOCK = threading.Lock()
-LAST_API_CALL = 0.0
+logger = logging.getLogger("SignalBot")
 
 
-# ============================================================
-# API REQUEST WITH RATE LIMITING
-# ============================================================
-
-def api_get(path, params=None):
-    global LAST_API_CALL
-    last_error = None
-
-    for attempt in range(RETRIES):
-        wait = min(2 ** (attempt + 1), 30)
-        try:
-            with API_LOCK:
-                delay = API_INTERVAL - (time.monotonic() - LAST_API_CALL)
-                if delay > 0:
-                    time.sleep(delay)
-
-                response = SESSION.get(BASE_URL + path, params=params, timeout=TIMEOUT)
-                LAST_API_CALL = time.monotonic()
-
-            if response.status_code == 400:
-                raise ValueError(f"Bitget HTTP 400: {path} | {response.text[:300]}")
-            if response.status_code == 429:
-                raise requests.HTTPError("Bitget rate limit 429")
-            if response.status_code in (500, 502, 503, 504):
-                raise requests.HTTPError(f"Bitget server error {response.status_code}")
-
-            response.raise_for_status()
-            payload = response.json()
-
-            if str(payload.get("code")) != "00000":
-                code = str(payload.get("code"))
-                msg = str(payload.get("msg"))
-                raise RuntimeError(f"Bitget API error {code}: {msg}")
-
-            return payload.get("data", [])
-        except Exception as exc:
-            last_error = exc
-            if attempt + 1 < RETRIES:
-                time.sleep(wait)
-
-    raise RuntimeError(f"Bitget request failed: {path}: {last_error}")
-
-
-# ============================================================
-# CONTRACTS, TICKERS & FUNDING RATE FETCHER
-# ============================================================
-
-def get_contracts_tickers():
-    contracts = api_get("/api/v2/mix/market/contracts", {"productType": PRODUCT_TYPE})
-    tickers = api_get("/api/v2/mix/market/tickers", {"productType": PRODUCT_TYPE})
-    return contracts, tickers
-
-
-def get_funding_rates(tickers=None, symbols=None):
-    funding_map = {}
+# =========================
+# FILE HELPERS
+# =========================
+def load_json(path: str, default):
+    if not os.path.exists(path):
+        return default
     try:
-        ticker_rows = tickers
-        if ticker_rows is None:
-            ticker_rows = api_get("/api/v2/mix/market/tickers", {"productType": PRODUCT_TYPE})
-
-        if isinstance(ticker_rows, list):
-            for item in ticker_rows:
-                sym = str(item.get("symbol", "")).upper()
-                raw_rate = item.get("fundingRate")
-                if sym and raw_rate is not None and raw_rate != "":
-                    try:
-                        funding_map[sym] = float(raw_rate)
-                    except (TypeError, ValueError):
-                        continue
-
-        if not funding_map and symbols:
-            for sym in symbols:
-                try:
-                    res = api_get(
-                        "/api/v2/mix/market/current-fund-rate",
-                        {"symbol": sym, "productType": PRODUCT_TYPE},
-                    )
-                    if isinstance(res, list) and res:
-                        raw_rate = res[0].get("fundingRate")
-                        if raw_rate is not None and raw_rate != "":
-                            funding_map[sym] = float(raw_rate)
-                    elif isinstance(res, dict) and res.get("fundingRate") is not None:
-                        funding_map[sym] = float(res["fundingRate"])
-                except Exception as sym_exc:
-                    log.debug("Funding fallback failed for %s: %s", sym, sym_exc)
-    except Exception as exc:
-        log.warning("Could not fetch funding rates: %s", exc)
-    return funding_map
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return default
 
 
-def valid_crypto_contract(contract):
-    symbol = str(contract.get("symbol", "")).upper()
-    base = str(contract.get("baseCoin", "")).upper()
-    quote = str(contract.get("quoteCoin", "")).upper()
+def save_json(path: str, data) -> None:
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
 
-    if not symbol.endswith("USDT") or quote != "USDT" or not base:
+
+# =========================
+# TELEGRAM
+# =========================
+def send_telegram(text: str) -> bool:
+    if not TELEGRAM_TOKEN or not CHAT_ID:
+        logger.warning("Telegram credentials missing; skipping send.")
         return False
-    if base in EXCLUDED_BASES or base in BLOCKED_BASES or symbol in BLOCKED_SYMBOLS:
+    url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage"
+    try:
+        r = requests.post(
+            url,
+            json={"chat_id": CHAT_ID, "text": text, "disable_web_page_preview": True},
+            timeout=15,
+        )
+        if r.status_code == 200:
+            return True
+        logger.error(f"Telegram error {r.status_code}: {r.text}")
         return False
-    if any(symbol.endswith(suffix) for suffix in BLOCKED_SUFFIXES):
+    except Exception as e:
+        logger.error(f"Telegram exception: {e}")
         return False
-    if any(term in str(contract).lower() for term in BLOCKED_TERMS):
+
+
+# =========================
+# BITGET API
+# =========================
+def bitget_get(path: str, params: dict) -> dict:
+    url = f"{BITGET_BASE}{path}"
+    r = requests.get(url, params=params, timeout=20)
+    r.raise_for_status()
+    return r.json()
+
+
+def fetch_contracts() -> Dict[str, dict]:
+    data = bitget_get("/api/v2/mix/market/contracts", {"productType": PRODUCT_TYPE})
+    out = {}
+    for item in data.get("data", []):
+        sym = item.get("symbol", "")
+        if sym:
+            out[sym] = item
+    return out
+
+
+def fetch_tickers() -> Dict[str, dict]:
+    data = bitget_get("/api/v2/mix/market/tickers", {"productType": PRODUCT_TYPE})
+    out = {}
+    for item in data.get("data", []):
+        sym = item.get("symbol", "")
+        if sym:
+            out[sym] = item
+    return out
+
+
+def valid_crypto_contract(contract: dict) -> bool:
+    status = str(contract.get("symbolStatus", "")).lower()
+    if status and status != "normal":
+        return False
+    symbol_type = str(contract.get("symbolType", "")).lower()
+    if "perpetual" not in symbol_type and symbol_type != "":
         return False
     return True
 
 
-def select_symbols(contracts=None, tickers=None):
-    if contracts is None or tickers is None:
-        contracts, tickers = get_contracts_tickers()
-    contract_map = {str(c.get("symbol", "")).upper(): c for c in contracts if c.get("symbol")}
-    ticker_map = {str(t.get("symbol", "")).upper(): t for t in tickers if t.get("symbol")}
+def select_symbols() -> List[str]:
+    contracts = fetch_contracts()
+    tickers = fetch_tickers()
 
-    gold_ok = bool(GOLD in contract_map and GOLD in ticker_map)
+    gold_ok = GOLD in contracts and GOLD in tickers
     selected = []
 
-    for symbol in PREFERRED:
-        if len(selected) >= TOP_N:
-            break
-        contract = contract_map.get(symbol)
-        ticker = ticker_map.get(symbol)
-        if not contract or not ticker or not valid_crypto_contract(contract):
+    for sym in PREFERRED:
+        c = contracts.get(sym)
+        t = tickers.get(sym)
+        if not c or not t:
+            logger.info(f"Drop {sym}: missing contract/ticker")
             continue
-        try:
-            volume = float(ticker.get("quoteVolume", 0) or 0)
-            price = float(ticker.get("lastPr", 0) or 0)
-        except (TypeError, ValueError):
+        if not valid_crypto_contract(c):
+            logger.info(f"Drop {sym}: invalid contract status")
             continue
-        if price > 0 and volume >= MIN_QUOTE_VOLUME and symbol not in selected:
-            selected.append(symbol)
+        quote_vol = float(t.get("quoteVolume", 0) or 0)
+        if quote_vol < MIN_QUOTE_VOLUME:
+            logger.info(f"Drop {sym}: low quoteVolume ({quote_vol:,.0f})")
+            continue
+        selected.append(sym)
 
     return ([GOLD] if gold_ok else []) + selected
 
 
-# ============================================================
-# INDICATORS & SIMPLE TREND PULLBACK ENGINE (15M CLOSE)
-# ============================================================
+def fetch_candles(symbol: str, granularity: str, limit: int) -> pd.DataFrame:
+    data = bitget_get(
+        "/api/v2/mix/market/candles",
+        {
+            "symbol": symbol,
+            "productType": PRODUCT_TYPE,
+            "granularity": granularity,
+            "limit": str(limit),
+        },
+    )
+    rows = data.get("data", [])
+    if not rows:
+        return pd.DataFrame()
 
-def add_indicators(df):
-    df = df.copy()
-    for period in (21, 50, 200):
-        df[f"ema{period}"] = df.close.ewm(span=period, adjust=False).mean()
-
-    delta = df.close.diff()
-    gain = delta.clip(lower=0)
-    loss = -delta.clip(upper=0)
-    avg_gain = gain.ewm(alpha=1 / 14, adjust=False).mean()
-    avg_loss = loss.ewm(alpha=1 / 14, adjust=False).mean()
-    rs = avg_gain / avg_loss.replace(0, np.nan)
-    df["rsi"] = (100 - 100 / (1 + rs)).fillna(50)
-
-    prev_close = df.close.shift(1)
-    true_range = pd.concat(
-        [df.high - df.low, (df.high - prev_close).abs(), (df.low - prev_close).abs()],
-        axis=1,
-    ).max(axis=1)
-    df["atr"] = true_range.ewm(alpha=1 / 14, adjust=False).mean()
-
-    avg_vol = df.volume.rolling(20, min_periods=10).mean()
-    df["volume_ratio"] = (df.volume / avg_vol.replace(0, np.nan)).fillna(0)
-    df["body_ratio"] = ((df.close - df.open).abs() / (df.high - df.low).replace(0, np.nan)).fillna(0)
+    cols = ["ts", "open", "high", "low", "close", "base_vol", "quote_vol"]
+    df = pd.DataFrame(rows, columns=cols[: len(rows[0])])
+    for col in ["ts", "open", "high", "low", "close", "base_vol", "quote_vol"]:
+        if col in df.columns:
+            df[col] = pd.to_numeric(df[col], errors="coerce")
+    df = df.dropna(subset=["open", "high", "low", "close"]).sort_values("ts").reset_index(drop=True)
     return df
 
 
-def fetch_candles(symbol, granularity, limit=CANDLE_LIMIT):
-    data = api_get(
-        "/api/v2/mix/market/candles",
-        {"symbol": symbol, "productType": PRODUCT_TYPE, "granularity": granularity, "limit": str(limit)},
-    )
-    if not data:
-        raise RuntimeError(f"No candle data: {symbol} {granularity}")
-
-    rows = [
-        [int(r[0]), float(r[1]), float(r[2]), float(r[3]), float(r[4]), float(r[5]), float(r[6]) if len(r) > 6 else 0.0]
-        for r in data
-        if len(r) >= 6
-    ]
-    df = pd.DataFrame(rows, columns=["timestamp", "open", "high", "low", "close", "volume", "turnover"])
-    df = df.sort_values("timestamp")
-
-    intervals = {"5m": 300000, "15m": 900000, "1H": 3600000, "4H": 14400000}
-    now_ms = int(time.time() * 1000)
-    df = df[df.timestamp + intervals.get(granularity, 300000) <= now_ms].copy()
-
-    if len(df) < 210:
-        raise RuntimeError(f"Not enough closed candles for {symbol} {granularity}: {len(df)}")
-
-    return add_indicators(df.reset_index(drop=True))
+def fetch_funding_rate(symbol: str) -> Optional[float]:
+    try:
+        data = bitget_get(
+            "/api/v2/mix/market/current-fund-rate",
+            {"symbol": symbol, "productType": PRODUCT_TYPE},
+        )
+        rows = data.get("data", [])
+        if rows:
+            return float(rows[0].get("fundingRate", 0)) * 100.0
+    except Exception:
+        pass
+    return None
 
 
-def analyze_symbol_simple_pullback(symbol, d15, funding_rate):
-    """
-    Trend-following pullback strategy on 15M candle close.
-    """
-    reasons = {
-        "no_trend_or_pullback": 0,
-        "no_confirmation_skip": 0,
-        "chasing_entry_skip": 0,
-        "weak_candle_or_volume": 0,
-        "extreme_funding_skip": 0,
-        "sl_too_wide_skip": 0,
+# =========================
+# INDICATORS
+# =========================
+def ema(series: pd.Series, period: int) -> pd.Series:
+    return series.ewm(span=period, adjust=False).mean()
+
+
+def rsi(series: pd.Series, period: int = 14) -> pd.Series:
+    delta = series.diff()
+    gain = delta.clip(lower=0)
+    loss = (-delta).clip(lower=0)
+    avg_gain = gain.ewm(alpha=1 / period, adjust=False).mean()
+    avg_loss = loss.ewm(alpha=1 / period, adjust=False).mean()
+    rs = avg_gain / avg_loss.replace(0, np.nan)
+    return 100 - (100 / (1 + rs))
+
+
+def atr(df: pd.DataFrame, period: int = 14) -> pd.Series:
+    high_low = df["high"] - df["low"]
+    high_close = (df["high"] - df["close"].shift(1)).abs()
+    low_close = (df["low"] - df["close"].shift(1)).abs()
+    tr = pd.concat([high_low, high_close, low_close], axis=1).max(axis=1)
+    return tr.ewm(alpha=1 / period, adjust=False).mean()
+
+
+def enrich(df: pd.DataFrame) -> pd.DataFrame:
+    df = df.copy()
+    df["ema21"] = ema(df["close"], EMA_FAST)
+    df["ema50"] = ema(df["close"], EMA_MID)
+    df["ema200"] = ema(df["close"], EMA_SLOW)
+    df["rsi14"] = rsi(df["close"], RSI_PERIOD)
+    df["atr14"] = atr(df, ATR_PERIOD)
+    df["vol_ma20"] = df["base_vol"].rolling(VOL_MA_PERIOD).mean()
+    df["vol_ratio"] = df["base_vol"] / df["vol_ma20"].replace(0, np.nan)
+    return df
+
+
+# =========================
+# ACTIVE TRADE TRACKING
+# =========================
+def update_active_trades(
+    active: dict, history: list, bot_state: dict
+) -> Tuple[dict, list, dict]:
+    now_ts = int(time.time())
+    to_remove = []
+
+    for key, tr in active.items():
+        symbol = tr["symbol"]
+        side = tr["side"]
+        sl = float(tr["sl"])
+        tp1 = float(tr["tp1"])
+        tp2 = float(tr["tp2"])
+        tp1_hit = bool(tr.get("tp1_hit", False))
+        opened_ts = int(tr.get("opened_ts", 0))
+
+        try:
+            df = fetch_candles(symbol, "15m", 30)
+            if df.empty:
+                continue
+            # Check closed candles after entry
+            candles = df.iloc[:-1]
+            for _, row in candles.iterrows():
+                c_ts = int(row["ts"] // 1000) if row["ts"] > 10**12 else int(row["ts"])
+                if c_ts < opened_ts:
+                    continue
+                hi = float(row["high"])
+                lo = float(row["low"])
+
+                if side == "LONG":
+                    if lo <= sl:
+                        result = "BE" if tp1_hit else "SL"
+                        tr["status"] = result
+                        tr["closed_ts"] = now_ts
+                        history.append(tr)
+                        to_remove.append(key)
+                        if result == "SL":
+                            bot_state.setdefault("sl_cooldowns", {})[f"{symbol}:{side}"] = now_ts + SL_COOLDOWN_SEC
+                        break
+                    if hi >= tp2:
+                        tr["status"] = "TP2"
+                        tr["closed_ts"] = now_ts
+                        history.append(tr)
+                        to_remove.append(key)
+                        break
+                    if not tp1_hit and hi >= tp1:
+                        tp1_hit = True
+                        tr["tp1_hit"] = True
+                        tr["sl"] = float(tr["entry"])  # Move SL to BE
+                else:  # SHORT
+                    if hi >= sl:
+                        result = "BE" if tp1_hit else "SL"
+                        tr["status"] = result
+                        tr["closed_ts"] = now_ts
+                        history.append(tr)
+                        to_remove.append(key)
+                        if result == "SL":
+                            bot_state.setdefault("sl_cooldowns", {})[f"{symbol}:{side}"] = now_ts + SL_COOLDOWN_SEC
+                        break
+                    if lo <= tp2:
+                        tr["status"] = "TP2"
+                        tr["closed_ts"] = now_ts
+                        history.append(tr)
+                        to_remove.append(key)
+                        break
+                    if not tp1_hit and lo <= tp1:
+                        tp1_hit = True
+                        tr["tp1_hit"] = True
+                        tr["sl"] = float(tr["entry"])  # Move SL to BE
+        except Exception as e:
+            logger.warning(f"Trade track error for {symbol}: {e}")
+
+    for k in to_remove:
+        active.pop(k, None)
+
+    return active, history, bot_state
+
+
+# =========================
+# ASTRO WATCH (7D + 15D + OUTLOOK)
+# =========================
+def compute_astro_watch_windows(dt: datetime) -> dict:
+    # Reference New Moon: 2025-01-29 12:36 UTC
+    ref = datetime(2025, 1, 29, 12, 36, tzinfo=timezone.utc)
+    synodic = 29.530588853
+    days_since_new = ((dt - ref).total_seconds() / 86400.0) % synodic
+    bias = "LONG" if days_since_new < (synodic / 2.0) else "SHORT"
+    week_num = int(days_since_new // 7) + 1
+    window_id = f"{dt.year}-W{week_num}-{bias}"
+    return {
+        "window_id": window_id,
+        "bias": bias,
+        "days_since_new": round(days_since_new, 2),
+        "week_num": week_num,
     }
 
-    c15 = d15.iloc[-1]
-    prev1 = d15.iloc[-2]
-    prev2 = d15.iloc[-3]
 
-    entry = float(c15.close)
-    atr = max(float(c15.atr), entry * 0.001)
-    ema21 = float(c15.ema21)
-    ema50 = float(c15.ema50)
-    ema200 = float(c15.ema200)
-    rsi = float(c15.rsi)
-    vol_ratio = float(c15.volume_ratio)
-    body_ratio = float(c15.body_ratio)
+def build_astro_watch_message(info: dict) -> str:
+    phase = "Waxing (Bullish tilt)" if info["bias"] == "LONG" else "Waning (Bearish tilt)"
+    return (
+        f"🌙 ASTRO WATCH [Observation Only]\n"
+        f"Window: {info['window_id']}\n"
+        f"Lunar Bias: {info['bias']} ({phase})\n"
+        f"Days Since New Moon: {info['days_since_new']}\n\n"
+        f"🧭 OUTLOOK (ROUGH ESTIMATE)\n"
+        f"7D View: {info['bias']} bias watch (strictly pair with chart confirmation)\n"
+        f"15D View: Next flip expected around half-cycle (~14.8 days from New/Full Moon)."
+    )
 
-    recent_low = min(float(c15.low), float(prev1.low), float(prev2.low))
-    recent_high = max(float(c15.high), float(prev1.high), float(prev2.high))
 
+def run_astro_watch_check() -> int:
+    state = load_json(ASTRO_STATE_FILE, {})
+    now_dt = datetime.now(timezone.utc)
+    now_ts = int(now_dt.timestamp())
+    info = compute_astro_watch_windows(now_dt)
+
+    last_window = state.get("last_window_id")
+    last_sent_ts = int(state.get("last_sent_ts", 0))
+
+    if last_window == info["window_id"]:
+        return 0
+    if now_ts - last_sent_ts < ASTRO_COOLDOWN_SEC:
+        return 0
+
+    msg = build_astro_watch_message(info)
+    if send_telegram(msg):
+        state["last_window_id"] = info["window_id"]
+        state["last_sent_ts"] = now_ts
+        state["last_bias"] = info["bias"]
+        save_json(ASTRO_STATE_FILE, state)
+        return 1
+    return 0
+
+
+# =========================
+# SIGNAL LOGIC (v8.5)
+# =========================
+def get_1h_trend(symbol: str) -> Optional[str]:
+    df1h = fetch_candles(symbol, "1H", CANDLE_LIMIT_1H)
+    if df1h.empty or len(df1h) < 210:
+        return None
+    df1h = enrich(df1h)
+    c = df1h.iloc[-2]  # last closed 1H candle
+    if c["ema50"] > c["ema200"] and c["close"] >= c["ema50"]:
+        return "LONG"
+    if c["ema50"] < c["ema200"] and c["close"] <= c["ema50"]:
+        return "SHORT"
+    return None
+
+
+def fmt_price(p: float) -> str:
+    if p >= 1000:
+        return f"{p:,.2f}"
+    if p >= 1:
+        return f"{p:,.4f}"
+    return f"{p:.5f}"
+
+
+def check_symbol(symbol: str, bot_state: dict) -> Tuple[Optional[dict], Optional[str]]:
+    df = fetch_candles(symbol, "15m", CANDLE_LIMIT_15M)
+    if df.empty or len(df) < 210:
+        return None, "insufficient_data"
+
+    df = enrich(df)
+    c = df.iloc[-2]     # Last closed 15M candle
+    p = df.iloc[-3]     # Previous closed 15M candle
+    swing = df.iloc[-(SWING_LOOKBACK + 2) : -2]
+
+    close_p = float(c["close"])
+    open_p = float(c["open"])
+    high_p = float(c["high"])
+    low_p = float(c["low"])
+    ema21 = float(c["ema21"])
+    ema50 = float(c["ema50"])
+    ema200 = float(c["ema200"])
+    rsi_val = float(c["rsi14"])
+    atr_val = float(c["atr14"])
+    vol_ratio = float(c["vol_ratio"]) if not math.isnan(c["vol_ratio"]) else 0.0
+
+    candle_range = max(high_p - low_p, 1e-12)
+    body_ratio = abs(close_p - open_p) / candle_range
+
+    # 1. Trend & Pullback
     side = None
-
-    # Uptrend pullback -> Bullish 15M candle close
-    if (
-        ema50 > ema200
-        and entry > ema50
-        and recent_low <= ema21 + PULLBACK_TOLERANCE_ATR * atr
-        and entry >= ema21 - 0.15 * atr
-        and float(c15.close) > float(c15.open)
-        and 36.0 <= rsi <= 62.0
-    ):
+    if ema50 > ema200 and low_p <= ema21 <= high_p * 1.003:
         side = "LONG"
-
-    # Downtrend pullback -> Bearish 15M candle close
-    elif (
-        ema50 < ema200
-        and entry < ema50
-        and recent_high >= ema21 - PULLBACK_TOLERANCE_ATR * atr
-        and entry <= ema21 + 0.15 * atr
-        and float(c15.close) < float(c15.open)
-        and 38.0 <= rsi <= 64.0
-    ):
+    elif ema50 < ema200 and high_p >= ema21 >= low_p * 0.997:
         side = "SHORT"
-
-    if side is None:
-        reasons["no_trend_or_pullback"] += 1
-        return [], reasons
-
-    # Multi-candle confirmation: pehle pullback, phir previous high/low ke paar close
-    if side == "LONG":
-        pulled_back = any(c.close < c.open for c in (prev1, prev2))
-        confirmed = c15.close > prev1.high
     else:
-        pulled_back = any(c.close > c.open for c in (prev1, prev2))
-        confirmed = c15.close < prev1.low
+        return None, "no_trend_or_pullback"
 
-    if not (pulled_back and confirmed):
-        reasons["no_confirmation_skip"] += 1
-        return [], reasons
+    # 2. 1H Trend Alignment (prevents counter-trend SL clusters)
+    if USE_1H_TREND_FILTER:
+        h1_trend = get_1h_trend(symbol)
+        if h1_trend != side:
+            return None, "h1_trend_mismatch"
 
-    # Anti-chase guard: avoid late entries too far away from EMA21
-    if side == "LONG" and entry > ema21 + MAX_CHASE_ATR * atr:
-        reasons["chasing_entry_skip"] += 1
-        return [], reasons
-    if side == "SHORT" and entry < ema21 - MAX_CHASE_ATR * atr:
-        reasons["chasing_entry_skip"] += 1
-        return [], reasons
+    # 3. Cooldowns (signal + post-SL block)
+    now_ts = int(time.time())
+    cd_key = f"{symbol}:{side}"
+    sl_until = int(bot_state.get("sl_cooldowns", {}).get(cd_key, 0))
+    if now_ts < sl_until:
+        return None, "sl_cooldown"
 
-    if side == "LONG" and funding_rate > MAX_FUNDING_ABS:
-        reasons["extreme_funding_skip"] += 1
-        return [], reasons
-    if side == "SHORT" and funding_rate < -MAX_FUNDING_ABS:
-        reasons["extreme_funding_skip"] += 1
-        return [], reasons
+    last_sig_ts = int(bot_state.get("signal_cooldowns", {}).get(cd_key, 0))
+    if now_ts - last_sig_ts < SIGNAL_COOLDOWN_SEC:
+        return None, "signal_cooldown"
 
-    if body_ratio < MIN_BODY_RATIO or vol_ratio < MIN_VOLUME_RATIO:
-        reasons["weak_candle_or_volume"] += 1
-        return [], reasons
-
-    min_pct = GOLD_MIN_SL_PCT if symbol == GOLD else MIN_SL_PCT
-    risk = max(SL_ATR_MULT * atr, entry * min_pct)
-
+    # 4. Candle confirmation + previous candle break
     if side == "LONG":
-        sl = min(entry - risk, recent_low - 0.25 * atr)
-        risk = max(entry - sl, entry * min_pct)
-        sl = entry - risk
-        tp1 = entry + RR_TP1 * risk
-        tp2 = entry + RR_TP2 * risk
-        trend_label = "Uptrend (EMA50 > EMA200)"
+        if not (close_p > open_p and close_p > float(p["high"]) and close_p > ema21):
+            return None, "no_confirmation_skip"
+        if not (RSI_LONG_MIN <= rsi_val <= RSI_LONG_MAX):
+            return None, "rsi_filter"
     else:
-        sl = max(entry + risk, recent_high + 0.25 * atr)
-        risk = max(sl - entry, entry * min_pct)
-        sl = entry + risk
-        tp1 = entry - RR_TP1 * risk
-        tp2 = entry - RR_TP2 * risk
-        trend_label = "Downtrend (EMA50 < EMA200)"
+        if not (close_p < open_p and close_p < float(p["low"]) and close_p < ema21):
+            return None, "no_confirmation_skip"
+        if not (RSI_SHORT_MIN <= rsi_val <= RSI_SHORT_MAX):
+            return None, "rsi_filter"
 
-    # Bohat bara SL ho to trade skip
-    if risk > max(MAX_SL_ATR_MULT * atr, entry * min_pct) * 1.000001:
-        reasons["sl_too_wide_skip"] += 1
-        return [], reasons
+    # 5. Body & Volume quality
+    if body_ratio < MIN_BODY_RATIO or vol_ratio < VOL_RATIO_MIN:
+        return None, "weak_candle_or_volume"
 
-    signal = {
-        "engine": "SIMPLE_PULLBACK",
+    # 6. Structure-aware SL & TP
+    if side == "LONG":
+        swing_low = float(swing["low"].min())
+        sl_atr = close_p - (SL_ATR_MULT * atr_val)
+        sl = min(sl_atr, swing_low)
+        risk = close_p - sl
+        if risk <= 0:
+            return None, "invalid_risk"
+        tp1 = close_p + risk * TP1_R
+        tp2 = close_p + risk * TP2_R
+    else:
+        swing_high = float(swing["high"].max())
+        sl_atr = close_p + (SL_ATR_MULT * atr_val)
+        sl = max(sl_atr, swing_high)
+        risk = sl - close_p
+        if risk <= 0:
+            return None, "invalid_risk"
+        tp1 = close_p - risk * TP1_R
+        tp2 = close_p - risk * TP2_R
+
+    funding = fetch_funding_rate(symbol)
+    return {
         "symbol": symbol,
         "side": side,
-        "score": 10,
-        "entry": entry,
+        "entry": close_p,
         "sl": sl,
         "tp1": tp1,
         "tp2": tp2,
-        "tp3": tp2,
-        "candle_ts": int(c15.timestamp),
-        "rsi15": rsi,
-        "volume_ratio15": vol_ratio,
         "ema21": ema21,
-        "trend_label": trend_label,
-        "confirmation": f"15M Close Pullback to EMA21 ({fmt(ema21)}) + previous candle break in {trend_label}",
-        "funding_rate": funding_rate,
-    }
-    return [signal], reasons
+        "rsi": rsi_val,
+        "vol_ratio": vol_ratio,
+        "funding": funding,
+        "opened_ts": now_ts,
+        "engine": "SIMPLE_PULLBACK",
+        "status": "OPEN",
+        "tp1_hit": False,
+    }, None
 
 
-# ============================================================
-# SEPARATE OBSERVATION-ONLY ASTRO WATCH (7D + 15D ROUGH ESTIMATE)
-# ============================================================
-
-def compute_astro_watch_windows(symbol, close_price, atr_val, now_ts=None):
-    ts = int(time.time()) if now_ts is None else int(now_ts)
-    dt = datetime.fromtimestamp(ts, tz=timezone.utc)
-
-    synodic_month = 29.530588
-    known_new_moon = datetime(2026, 1, 18, 19, 52, tzinfo=timezone.utc).timestamp()
-    days_since_new = ((ts - known_new_moon) / 86400.0) % synodic_month
-
-    if days_since_new < (synodic_month * 0.5):
-        bias = "LONG"
-        cycle_label = "Waxing Lunar Window"
-    else:
-        bias = "SHORT"
-        cycle_label = "Waning Lunar Window"
-
-    safe_price = max(float(close_price), 1e-8)
-    safe_atr = max(float(atr_val), safe_price * 0.005)
-
-    est_7d_move = safe_atr * math.sqrt(7.0) * 2.2
-    est_15d_move = safe_atr * math.sqrt(15.0) * 2.2
-
-    if bias == "LONG":
-        est_7d_level = safe_price + est_7d_move
-        est_15d_level = safe_price + est_15d_move
-    else:
-        est_7d_level = max(1e-8, safe_price - est_7d_move)
-        est_15d_level = max(1e-8, safe_price - est_15d_move)
-
-    window_id = f"{dt.year}-W{int(days_since_new // 7) + 1}-{bias}"
-
-    return {
-        "window_id": window_id,
-        "symbol": symbol,
-        "bias": bias,
-        "cycle_label": cycle_label,
-        "current_price": safe_price,
-        "est_7d_level": est_7d_level,
-        "est_15d_level": est_15d_level,
-        "utc_str": dt.strftime("%Y-%m-%d %H:%M UTC"),
-    }
-
-
-def build_astro_watch_message(watch, info, funding):
-    price, atr, rsi = info["close"], info["atr15"], info["rsi"]
-    if info["ema50"] > info["ema200"] and price >= info["ema50"]:
-        tech = "BULLISH"
-    elif info["ema50"] < info["ema200"] and price <= info["ema50"]:
-        tech = "BEARISH"
-    else:
-        tech = "MIXED / RANGE"
-    if (watch["bias"], tech) in (("LONG", "BULLISH"), ("SHORT", "BEARISH")):
-        align = "Astro + Trend ek rukh mein hain, phir bhi confirmation zaroori."
-    elif tech == "MIXED / RANGE":
-        align = "Market range mein hai, confirmation ka intezar behtar."
-    else:
-        align = "Astro aur trend alag rukh mein hain, fakeouts ka khayal rakhein."
-    if rsi >= 68:
-        momentum = f"RSI {rsi:.1f} high zone mein, pullback aa sakta hai."
-    elif rsi <= 32:
-        momentum = f"RSI {rsi:.1f} low zone mein, bounce aa sakta hai."
-    else:
-        momentum = f"RSI {rsi:.1f} neutral."
-    band = atr * math.sqrt(96) * 0.65
+def format_signal_msg(sig: dict) -> str:
+    icon = "🟢 LONG" if sig["side"] == "LONG" else "🔴 SHORT"
+    trend_txt = "Uptrend (EMA50 > EMA200)" if sig["side"] == "LONG" else "Downtrend (EMA50 < EMA200)"
+    fund_txt = f"{sig['funding']:.4f}%" if sig["funding"] is not None else "N/A"
     return (
-        f"🔮 ASTRO WATCH (OBSERVATION ONLY — NOT A TRADE SIGNAL)\n\n"
-        f"Coin: {watch['symbol']} ({watch['bias']} Bias)\n"
-        f"Cycle Window: {watch['cycle_label']} ({watch['utc_str']})\n"
-        f"Reference Price: {fmt(watch['current_price'])}\n"
-        f"7-Day (1 Hafta) Rough Est. Level: {fmt(watch['est_7d_level'])}\n"
-        f"15-Day Rough Est. Level: {fmt(watch['est_15d_level'])}\n\n"
-        f"Note: Yeh sirf time/cycle observation aur rough volatility estimate hai; "
-        f"asli trades Simple Trend Pullback (15M Close) setup par hi depend karte hain.\n\n"
-        f"🧭 OUTLOOK (ROUGH ESTIMATE)\n"
-        f"• Tech (15M): {tech}\n"
-        f"• 24H Band: {fmt(max(1e-8, price - band))} – {fmt(price + band)}\n"
-        f"• Alignment: {align}\n"
-        f"• Momentum: {momentum}\n"
-        f"• Funding: {funding * 100:.4f}%"
-    )
-
-
-def run_astro_watch_check(symbols, price_map, now_ts, funding_map):
-    if not symbols or not price_map:
-        return 0
-    astro_state = load_state(ASTRO_STATE_FILE, dict)
-    if not isinstance(astro_state, dict):
-        astro_state = {}
-
-    sent = 0
-    changed = False
-
-    ref_sym = "BTCUSDT" if "BTCUSDT" in price_map else symbols[0]
-    p_info = price_map.get(ref_sym)
-    if not p_info or float(p_info.get("close", 0.0) or 0.0) <= 0:
-        return 0
-
-    watch = compute_astro_watch_windows(
-        symbol=ref_sym,
-        close_price=float(p_info["close"]),
-        atr_val=float(p_info.get("atr15", p_info["close"] * 0.01) or p_info["close"] * 0.01),
-        now_ts=now_ts,
-    )
-
-    state_key = f"ASTRO:{ref_sym}"
-    last_entry = astro_state.get(state_key)
-    last_win = ""
-    last_ts = 0
-    if isinstance(last_entry, dict):
-        last_win = str(last_entry.get("window_id", ""))
-        last_ts = int(last_entry.get("ts", 0) or 0)
-
-    if watch["window_id"] != last_win and (now_ts - last_ts) >= ASTRO_COOLDOWN_SEC:
-        if send_telegram(build_astro_watch_message(watch, p_info, funding_map.get(ref_sym, 0.0))):
-            astro_state[state_key] = {"window_id": watch["window_id"], "ts": now_ts}
-            changed = True
-            sent += 1
-
-    if changed:
-        save_state(astro_state, ASTRO_STATE_FILE)
-
-    return sent
-
-
-# ============================================================
-# STATE, TP1/TP2/SL TRACKER, HISTORY & TELEGRAM DISPATCH
-# ============================================================
-
-def load_state(path, default_type=dict):
-    try:
-        with open(path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-            if default_type is list and isinstance(data, list):
-                return data
-            if default_type is dict and isinstance(data, dict):
-                return data
-            return default_type()
-    except Exception:
-        return default_type()
-
-
-def save_state(state, path):
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(state, f, indent=2)
-    os.replace(tmp, path)
-
-
-def fmt(val):
-    val = float(val)
-    return f"{val:,.2f}" if val >= 1000 else f"{val:.5f}".rstrip("0").rstrip(".")
-
-
-def record_trade_outcome(history, trade, outcome, exit_price):
-    if not isinstance(history, list):
-        return
-    history.append({
-        "ts": int(time.time()),
-        "symbol": trade.get("symbol"),
-        "engine": trade.get("engine", "SIMPLE_PULLBACK"),
-        "side": trade.get("side"),
-        "entry": float(trade.get("entry", 0) or 0),
-        "exit": float(exit_price),
-        "outcome": outcome,
-    })
-    if len(history) > 250:
-        del history[:-250]
-
-
-def summarize_history_by_engine(history):
-    if not isinstance(history, list) or not history:
-        return "No closed trade stats yet"
-    stats = {}
-    for item in history:
-        eng = str(item.get("engine", "SIMPLE_PULLBACK"))
-        out = str(item.get("outcome", ""))
-        row = stats.setdefault(eng, {"TP1": 0, "TP2": 0, "BE": 0, "SL": 0})
-        if out in row:
-            row[out] += 1
-    parts = []
-    for eng, c in sorted(stats.items()):
-        parts.append(f"{eng}[TP1:{c['TP1']} TP2:{c['TP2']} BE:{c['BE']} SL:{c['SL']}]")
-    return " | ".join(parts)
-
-
-def check_active_trades_for_break_even(symbol, candles, active_trades_state, history):
-    """Har trade ke liye last check ke baad ki saari band 15M candles check karta hai."""
-    alerts = []
-    changed = False
-    history_changed = False
-    if candles is None or candles.empty or not isinstance(active_trades_state, dict):
-        return alerts, changed, history_changed
-
-    matching_keys = [
-        k for k, v in active_trades_state.items()
-        if isinstance(v, dict) and str(v.get("symbol", "")).upper() == symbol
-    ]
-
-    for key in matching_keys:
-        trade = active_trades_state[key]
-        side = trade.get("side")
-        entry = float(trade.get("entry", 0) or 0)
-        tp1 = float(trade.get("tp1", 0) or 0)
-        tp2 = float(trade.get("tp2", 0) or 0)
-
-        if side not in ("LONG", "SHORT") or entry <= 0:
-            continue
-
-        last_checked = int(trade.get("last_checked_ts", 0) or 0)
-        if not last_checked:
-            # Purani trades: key ke end mein signal candle ka time hota hai
-            tail = key.rsplit(":", 1)[-1]
-            last_checked = int(tail) if tail.isdigit() else int(candles.timestamp.iloc[-1]) - 1
-
-        for candle in candles[candles.timestamp > last_checked].itertuples():
-            high_p = float(candle.high)
-            low_p = float(candle.low)
-            close_price = float(candle.close)
-            sl = float(trade.get("sl", 0) or 0)
-            be_alerted = bool(trade.get("be_alerted", False))
-            trade["last_checked_ts"] = int(candle.timestamp)
-            changed = True
-
-            hit_sl = sl > 0 and (low_p <= sl if side == "LONG" else high_p >= sl)
-            hit_tp2 = tp2 > 0 and (high_p >= tp2 if side == "LONG" else low_p <= tp2)
-
-            # Ek hi candle mein SL aur TP dono hon to SL pehle maana jata hai
-            if hit_sl:
-                del active_trades_state[key]
-                record_trade_outcome(history, trade, "BE" if be_alerted else "SL", sl)
-                history_changed = True
-                title = "⚪ BREAK-EVEN EXIT" if be_alerted else "🛑 STOP LOSS HIT ALERT!"
-                alerts.append(
-                    f"{title}\n\n"
-                    f"Coin: {symbol} ({side} | Simple Pullback)\n"
-                    f"Entry Price was: {fmt(entry)}\n"
-                    f"Stop Level: {fmt(sl)}\n"
-                    f"Candle Close: {fmt(close_price)}\n\n"
-                    f"👉 Trade closed. Next clean 15M pullback ka intezar karein."
-                )
-                break
-
-            if hit_tp2:
-                del active_trades_state[key]
-                record_trade_outcome(history, trade, "TP2", tp2)
-                history_changed = True
-                alerts.append(
-                    f"🏆 TAKE-PROFIT 2 (FINAL TARGET) HIT!\n\n"
-                    f"Coin: {symbol} ({side} | Simple Pullback)\n"
-                    f"Entry Price was: {fmt(entry)}\n"
-                    f"TP2 Target: {fmt(tp2)}\n"
-                    f"Candle Close: {fmt(close_price)}\n\n"
-                    f"👉 Final target achieved! Trade cycle complete."
-                )
-                break
-
-            hit_tp1 = tp1 > 0 and (high_p >= tp1 if side == "LONG" else low_p <= tp1)
-
-            if not be_alerted and hit_tp1:
-                trade["be_alerted"] = True
-                trade["sl"] = entry
-                record_trade_outcome(history, trade, "TP1", tp1)
-                history_changed = True
-                alerts.append(
-                    f"🔔 BREAK-EVEN / TAKE-PROFIT 1 ALERT!\n\n"
-                    f"Coin: {symbol} ({side} | Simple Pullback)\n"
-                    f"Entry Price was: {fmt(entry)}\n"
-                    f"TP1 Target: {fmt(tp1)} (Candle Close: {fmt(close_price)})\n\n"
-                    f"👉 Action: Partial profit book karein aur SL ko Entry ({fmt(entry)}) par shift kar dein. Baaki hissa TP2 tak ride karein."
-                )
-
-    return alerts, changed, history_changed
-
-
-def build_signal_message(signal):
-    side_icon = "🟢 LONG" if signal["side"] == "LONG" else "🔴 SHORT"
-    return (
-        f"🎯 SIMPLE TREND PULLBACK SIGNAL (15M CLOSE)\n\n"
-        f"Coin: {signal['symbol']} ({side_icon})\n"
-        f"Trend: {signal['trend_label']}\n"
-        f"EMA21 Pullback Level: {fmt(signal['ema21'])}\n\n"
-        f"Entry (15M Close): {fmt(signal['entry'])}\n"
-        f"Stop Loss: {fmt(signal['sl'])}\n"
-        f"TP1 ({RR_TP1}R): {fmt(signal['tp1'])}\n"
-        f"TP2 ({RR_TP2}R): {fmt(signal['tp2'])}\n\n"
-        f"Volume Ratio (15M): x{signal['volume_ratio15']:.2f} | RSI (14): {signal['rsi15']:.1f}\n"
-        f"Funding Rate: {signal['funding_rate']*100:.4f}%\n"
-        f"Setup: {signal['confirmation']}\n\n"
+        f"🎯 SIMPLE TREND PULLBACK SIGNAL (15M CLOSE | {VERSION})\n\n"
+        f"Coin: {sig['symbol']} ({icon})\n"
+        f"Trend: {trend_txt} + 1H Aligned\n"
+        f"EMA21 Pullback Level: {fmt_price(sig['ema21'])}\n\n"
+        f"Entry (15M Close): {fmt_price(sig['entry'])}\n"
+        f"Stop Loss: {fmt_price(sig['sl'])}\n"
+        f"TP1 ({TP1_R}R): {fmt_price(sig['tp1'])}\n"
+        f"TP2 ({TP2_R}R): {fmt_price(sig['tp2'])}\n\n"
+        f"Volume Ratio (15M): x{sig['vol_ratio']:.2f} | RSI (14): {sig['rsi']:.1f}\n"
+        f"Funding Rate: {fund_txt}\n"
+        f"Setup: 15M Pullback to EMA21 ({fmt_price(sig['ema21'])}) + prev candle break + 1H align\n\n"
         f"Risk Note: TP1 par partial profit + break-even SL aur position size strictly manage karein."
     )
 
 
-def send_telegram(message):
-    if not TOKEN or not CHAT_ID:
-        log.warning("TELEGRAM_TOKEN or CHAT_ID missing; logging signal instead:\n%s", message)
-        return False
-    try:
-        res = SESSION.post(
-            f"https://api.telegram.org/bot{TOKEN}/sendMessage",
-            json={"chat_id": CHAT_ID, "text": message},
-            timeout=TIMEOUT,
-        )
-        res.raise_for_status()
-        return True
-    except Exception as exc:
-        log.error("Telegram failed: %s", exc)
-        return False
-
-
-def process_symbol(symbol, funding_map):
-    try:
-        d15 = fetch_candles(symbol, "15m")
-        fr = funding_map.get(symbol, 0.0)
-        signals, reasons = analyze_symbol_simple_pullback(symbol, d15, fr)
-        c15 = d15.iloc[-1]
-        price_info = {
-            "close": float(c15.close),
-            "atr15": float(c15.atr),
-            "rsi": float(c15.rsi),
-            "ema50": float(c15.ema50),
-            "ema200": float(c15.ema200),
-            "candles": d15[["timestamp", "high", "low", "close"]],
-        }
-        return symbol, signals, reasons, price_info
-    except Exception as exc:
-        log.warning("Failed processing %s: %s", symbol, exc)
-        return symbol, [], {}, {"close": 0.0, "atr15": 0.0, "candles": None}
-
-
-def register_active_trade(active_trades, signal):
-    sym = signal["symbol"]
-    trade_key = f"SIMPLE_PULLBACK:{sym}:{signal['side']}:{signal['candle_ts']}"
-    active_trades[trade_key] = {
-        "symbol": sym,
-        "engine": "SIMPLE_PULLBACK",
-        "side": signal["side"],
-        "entry": signal["entry"],
-        "sl": signal["sl"],
-        "tp1": signal["tp1"],
-        "tp2": signal["tp2"],
-        "be_alerted": False,
-        "last_checked_ts": signal["candle_ts"],
-    }
-    return True
-
-
-def is_in_direction_cooldown(cooldowns, symbol, side, now_ts):
-    dir_key = f"SIMPLE_PULLBACK:{symbol}:{side}"
-    last_ts = int(cooldowns.get(dir_key, 0) or 0)
-    return (now_ts - last_ts) < DIRECTION_COOLDOWN_SEC
+def summarize_history(history: list) -> str:
+    tp1 = sum(1 for x in history if x.get("status") == "TP1")
+    tp2 = sum(1 for x in history if x.get("status") == "TP2")
+    be = sum(1 for x in history if x.get("status") == "BE")
+    sl = sum(1 for x in history if x.get("status") == "SL")
+    return f"SIMPLE_PULLBACK[TP1:{tp1} TP2:{tp2} BE:{be} SL:{sl}]"
 
 
 def main():
-    log.info("Running Simple Trend Pullback Bot v8.4 (15M Close)")
-    if not TOKEN or not CHAT_ID:
-        log.warning("Telegram credentials not set (TOKEN=%s, CHAT_ID=%s)", bool(TOKEN), bool(CHAT_ID))
+    logger.info(f"Running Simple Trend Pullback Bot {VERSION} (15M Close + 1H Align)")
 
-    try:
-        contracts, tickers = get_contracts_tickers()
-        symbols = select_symbols(contracts=contracts, tickers=tickers)
-        funding_map = get_funding_rates(tickers=tickers, symbols=symbols)
-        log.info("Scanning %d symbols: %s", len(symbols), ", ".join(symbols))
-    except Exception as exc:
-        log.error("Initialization failed: %s", exc)
-        return
+    bot_state = load_json(BOT_STATE_FILE, {})
+    active_trades = load_json(ACTIVE_TRADES_FILE, {})
+    trade_history = load_json(TRADE_HISTORY_FILE, [])
 
-    bot_state = load_state(STATE_FILE, dict)
-    active_trades = load_state(ACTIVE_TRADES_FILE, dict)
-    trade_history = load_state(TRADE_HISTORY_FILE, list)
-    dir_cooldowns = active_trades.get("_direction_cooldowns", {})
-    if not isinstance(dir_cooldowns, dict):
-        dir_cooldowns = {}
-
-    now_ts = int(time.time())
-    all_signals = []
-    total_reasons = {}
-    latest_price_map = {}
-
-    # Open trade wala coin top list se nikal jaye tab bhi usay track karein
-    open_symbols = {
-        str(v.get("symbol", "")).upper()
-        for k, v in active_trades.items()
-        if k != "_direction_cooldowns" and isinstance(v, dict) and v.get("symbol")
-    }
-    scan_list = symbols + sorted(open_symbols - set(symbols))
-
-    with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
-        futures = {pool.submit(process_symbol, s, funding_map): s for s in scan_list}
-        for f in as_completed(futures):
-            symbol, sigs, reasons, price_info = f.result()
-            latest_price_map[symbol] = price_info
-
-            be_alerts, trades_changed, hist_changed = check_active_trades_for_break_even(
-                symbol, price_info.get("candles"), active_trades, trade_history
-            )
-            for alert in be_alerts:
-                send_telegram(alert)
-            if trades_changed:
-                save_state(active_trades, ACTIVE_TRADES_FILE)
-            if hist_changed:
-                save_state(trade_history, TRADE_HISTORY_FILE)
-
-            # Sirf tracking wale extra coins par naya signal nahi
-            if symbol in symbols:
-                all_signals.extend(sigs)
-                for k, v in reasons.items():
-                    total_reasons[k] = total_reasons.get(k, 0) + v
-
-    sent_count = 0
-
-    for signal in all_signals:
-        sym = signal["symbol"]
-        side = signal["side"]
-        key = f"SIMPLE_PULLBACK:{sym}:{side}"
-        ts = str(signal["candle_ts"])
-
-        if bot_state.get(key) == ts:
-            log.info("Skipping duplicate SIMPLE_PULLBACK signal for %s %s on candle %s", sym, side, ts)
-            continue
-
-        if is_in_direction_cooldown(dir_cooldowns, sym, side, now_ts):
-            log.info("Skipping SIMPLE_PULLBACK %s %s due to active cooldown (%ds)", sym, side, DIRECTION_COOLDOWN_SEC)
-            continue
-
-        if send_telegram(build_signal_message(signal)):
-            sent_count += 1
-            bot_state[key] = ts
-            save_state(bot_state, STATE_FILE)
-            dir_cooldowns[key] = now_ts
-            register_active_trade(active_trades, signal)
-            active_trades["_direction_cooldowns"] = dir_cooldowns
-            save_state(active_trades, ACTIVE_TRADES_FILE)
-            log.info(
-                "SIMPLE_PULLBACK Signal dispatched -> %s %s | Entry=%s SL=%s TP1=%s TP2=%s RSI=%.1f Vol=x%.2f",
-                sym, side,
-                fmt(signal["entry"]), fmt(signal["sl"]),
-                fmt(signal["tp1"]), fmt(signal["tp2"]),
-                signal["rsi15"], signal["volume_ratio15"],
-            )
-
-    astro_sent = run_astro_watch_check(symbols, latest_price_map, now_ts, funding_map)
-    log.info("Astro watch check completed (7D + 15D). Sent=%d [Observation Only]", astro_sent)
-
-    active_skips = {k: v for k, v in total_reasons.items() if v > 0}
-    log.info(
-        "Simple Pullback scan completed. Matches=%d, Telegram sent=%d | Skips=%s",
-        len(all_signals),
-        sent_count,
-        active_skips,
+    # 1. Update open trades first (tracks TP/SL/BE & sets 6h SL cooldown)
+    active_trades, trade_history, bot_state = update_active_trades(
+        active_trades, trade_history, bot_state
     )
-    log.info("Engine performance summary -> %s", summarize_history_by_engine(trade_history))
+
+    # 2. Select symbols
+    symbols = select_symbols()
+    logger.info(f"Scanning {len(symbols)} symbols: {', '.join(symbols)}")
+
+    # 3. Scan symbols
+    skips: Dict[str, int] = {}
+    matches = 0
+    sent = 0
+
+    for sym in symbols:
+        sig, skip_reason = check_symbol(sym, bot_state)
+        if skip_reason:
+            skips[skip_reason] = skips.get(skip_reason, 0) + 1
+            continue
+        if sig:
+            matches += 1
+            msg = format_signal_msg(sig)
+            if send_telegram(msg):
+                sent += 1
+                cd_key = f"{sig['symbol']}:{sig['side']}"
+                bot_state.setdefault("signal_cooldowns", {})[cd_key] = int(time.time())
+                active_trades[f"{sig['symbol']}:{sig['opened_ts']}"] = sig
+
+    # 4. Astro Watch check
+    astro_sent = run_astro_watch_check()
+    logger.info(f"Astro watch check completed (7D + 15D). Sent={astro_sent} [Observation Only]")
+
+    # 5. Save state
+    save_json(BOT_STATE_FILE, bot_state)
+    save_json(ACTIVE_TRADES_FILE, active_trades)
+    save_json(TRADE_HISTORY_FILE, trade_history)
+
+    logger.info(f"Simple Pullback scan completed. Matches={matches}, Telegram sent={sent} | Skips={skips}")
+    logger.info(f"Engine performance summary -> {summarize_history(trade_history)}")
 
 
 if __name__ == "__main__":

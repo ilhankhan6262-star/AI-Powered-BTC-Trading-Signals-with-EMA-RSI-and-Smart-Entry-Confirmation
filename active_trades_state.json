@@ -50,7 +50,7 @@
     "symbol": "DOGEUSDT",
     "side": "SHORT",
     "entry": 0.04607,
-    "sl": 0.04641,
+    "sl": 0.04607,
     "tp1": 0.045662,
     "tp2": 0.04539,
     "ema21": 0.046196854924881035,
@@ -60,6 +60,6 @@
     "opened_ts": 1798566341,
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
-    "tp1_hit": false
+    "tp1_hit": true
   }
 }

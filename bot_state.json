@@ -265,8 +265,8 @@
   },
   "sl_streaks": {
     "SOLUSDT:SHORT": {
-      "count": 1,
-      "last_sl_ts": 1798607739
+      "count": 2,
+      "last_sl_ts": 1798669840
     },
     "ETHUSDT:SHORT": {
       "count": 1,

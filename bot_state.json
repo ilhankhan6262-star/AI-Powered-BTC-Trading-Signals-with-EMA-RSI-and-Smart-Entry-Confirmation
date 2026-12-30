@@ -260,5 +260,15 @@
     "XAUUSDT:SHORT": 1798593340,
     "ETHUSDT:SHORT": 1798603257,
     "SOLUSDT:SHORT": 1798598741
+  },
+  "sl_streaks": {
+    "SOLUSDT:SHORT": {
+      "count": 1,
+      "last_sl_ts": 1798607739
+    },
+    "ETHUSDT:SHORT": {
+      "count": 1,
+      "last_sl_ts": 1798607739
+    }
   }
 }

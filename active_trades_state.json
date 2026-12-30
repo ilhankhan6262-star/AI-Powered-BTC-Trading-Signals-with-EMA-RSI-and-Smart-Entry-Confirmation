@@ -45,37 +45,5 @@
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
     "tp1_hit": false
-  },
-  "SOLUSDT:1798598740": {
-    "symbol": "SOLUSDT",
-    "side": "SHORT",
-    "entry": 59.274,
-    "sl": 59.657,
-    "tp1": 58.814400000000006,
-    "tp2": 58.50800000000001,
-    "ema21": 59.38802998893592,
-    "rsi": 47.192162199346605,
-    "vol_ratio": 1.8616330007238266,
-    "funding": 0.0092,
-    "opened_ts": 1798598740,
-    "engine": "SIMPLE_PULLBACK",
-    "status": "OPEN",
-    "tp1_hit": false
-  },
-  "ETHUSDT:1798603256": {
-    "symbol": "ETHUSDT",
-    "side": "SHORT",
-    "entry": 1538.47,
-    "sl": 1551.02,
-    "tp1": 1523.41,
-    "tp2": 1513.3700000000001,
-    "ema21": 1541.5925195380805,
-    "rsi": 46.560677521767786,
-    "vol_ratio": 1.2820460998315553,
-    "funding": -0.0009,
-    "opened_ts": 1798603256,
-    "engine": "SIMPLE_PULLBACK",
-    "status": "OPEN",
-    "tp1_hit": false
   }
 }

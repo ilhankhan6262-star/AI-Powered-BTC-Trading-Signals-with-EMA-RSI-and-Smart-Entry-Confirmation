@@ -45,5 +45,21 @@
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
     "tp1_hit": false
+  },
+  "ETHUSDT:1798667138": {
+    "symbol": "ETHUSDT",
+    "side": "LONG",
+    "entry": 1575.17,
+    "sl": 1554.3314897246248,
+    "tp1": 1600.1762123304504,
+    "tp2": 1616.8470205507506,
+    "ema21": 1564.6578654726297,
+    "rsi": 59.59578605448122,
+    "vol_ratio": 1.4370433882200917,
+    "funding": 0.0098,
+    "opened_ts": 1798667138,
+    "engine": "SIMPLE_PULLBACK",
+    "status": "OPEN",
+    "tp1_hit": false
   }
 }

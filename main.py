@@ -11,9 +11,9 @@ import pandas as pd
 import numpy as np
 
 # =========================
-# CONFIG (v8.6 ANTI-TRAP - SL/BE/TP2 ALERTS)
+# CONFIG (v8.7 BALANCED ANTI-TRAP)
 # =========================
-VERSION = "v8.6"
+VERSION = "v8.7"
 LOG_LEVEL = logging.INFO
 
 TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN", "").strip()
@@ -48,31 +48,32 @@ MIN_QUOTE_VOLUME = 10_000_000  # 10M USDT 24h quote volume
 CANDLE_LIMIT_15M = 260
 CANDLE_LIMIT_1H = 240
 
-# Strategy parameters (Tighter anti-trap pullback)
+# Strategy parameters (Balanced: catch moves, avoid chop)
 USE_1H_TREND_FILTER = True
 EMA_FAST = 21
 EMA_MID = 50
 EMA_SLOW = 200
+PULLBACK_TOLERANCE = 0.006  # 0.6% band around EMA21 for sharp moves
 
 RSI_PERIOD = 14
-RSI_SHORT_MAX = 45.0   # Tightened from 48 to reduce chop
-RSI_SHORT_MIN = 28.0
-RSI_LONG_MIN = 55.0    # Tightened from 52 to reduce chop
-RSI_LONG_MAX = 72.0
+RSI_SHORT_MAX = 48.0
+RSI_SHORT_MIN = 25.0
+RSI_LONG_MIN = 52.0
+RSI_LONG_MAX = 75.0
 
 VOL_MA_PERIOD = 20
-VOL_RATIO_MIN = 1.40   # Within 1.35-1.50 anti-trap band
-MIN_BODY_RATIO = 0.48
+VOL_RATIO_MIN = 1.20
+MIN_BODY_RATIO = 0.42
 
-# Funding / Squeeze Guard (in percent, e.g., 0.08 = +0.08%)
+# Extreme Funding / Squeeze Guard (in percent, e.g., 0.15 = +0.15%)
 USE_FUNDING_GUARD = True
-MAX_FUNDING_LONG_PCT = 0.08
-MIN_FUNDING_SHORT_PCT = -0.08
+MAX_FUNDING_LONG_PCT = 0.15
+MIN_FUNDING_SHORT_PCT = -0.15
 
-# Anti-trap wick / sweep confirmation
-REQUIRE_SWEEP_OR_REJECTION = True
+# Soft sweep flag (kept False as hard block so clean pullbacks aren't missed)
+REQUIRE_SWEEP_OR_REJECTION = False
 MIN_REJECTION_WICK_RATIO = 0.15
-SL_BUFFER_ATR = 0.20
+SL_BUFFER_ATR = 0.15
 
 # Risk Management
 ATR_PERIOD = 14
@@ -81,10 +82,10 @@ TP1_R = 1.2
 TP2_R = 2.0
 SWING_LOOKBACK = 6
 
-# Cooldowns & Soft Re-Entry Guard
+# Cooldowns & 1-SL 1h Wait
 SIGNAL_COOLDOWN_SEC = 2 * 3600          # 2h per symbol+side after signal
-SL_COOLDOWN_SEC = 0                     # No hard 6h post-SL block
-CONSECUTIVE_SL_SOFT_GUARD_SEC = 3600    # 1h soft break after 2+ consecutive SLs same side
+SL_COOLDOWN_SEC = 0                     # No 6h hard cooldown
+SINGLE_SL_WAIT_SEC = 3600               # 1h wait after 1+ SL on same symbol+side
 ASTRO_COOLDOWN_SEC = 24 * 3600          # 24h guard for astro watch
 
 # =========================
@@ -318,7 +319,6 @@ def record_close_streak(bot_state: dict, symbol: str, side: str, result: str, no
         entry["count"] = int(entry.get("count", 0) or 0) + 1
         entry["last_sl_ts"] = now_ts
     else:
-        # TP2 or BE resets consecutive SL streak
         entry["count"] = 0
         entry["last_sl_ts"] = 0
 
@@ -494,7 +494,7 @@ def run_astro_watch_check() -> int:
 
 
 # =========================
-# SIGNAL LOGIC (v8.6)
+# SIGNAL LOGIC (v8.7)
 # =========================
 def get_1h_trend(symbol: str) -> Optional[str]:
     df1h = fetch_candles(symbol, "1H", CANDLE_LIMIT_1H)
@@ -502,9 +502,9 @@ def get_1h_trend(symbol: str) -> Optional[str]:
         return None
     df1h = enrich(df1h)
     c = df1h.iloc[-2]
-    if c["ema50"] > c["ema200"] and c["close"] >= c["ema50"]:
+    if c["ema50"] > c["ema200"] and c["close"] >= c["ema50"] * (1.0 - PULLBACK_TOLERANCE):
         return "LONG"
-    if c["ema50"] < c["ema200"] and c["close"] <= c["ema50"]:
+    if c["ema50"] < c["ema200"] and c["close"] <= c["ema50"] * (1.0 + PULLBACK_TOLERANCE):
         return "SHORT"
     return None
 
@@ -517,12 +517,12 @@ def has_sweep_or_rejection(side: str, c: pd.Series, p: pd.Series, ema21: float) 
     if side == "LONG":
         swept_prev_low = c_lo < p_lo and c_cl > p_lo
         lower_wick = max(0.0, min(c_op, c_cl) - c_lo)
-        rejected_ema = (c_lo <= ema21 * 1.003) and (lower_wick / c_rng >= MIN_REJECTION_WICK_RATIO)
+        rejected_ema = (c_lo <= ema21 * (1.0 + PULLBACK_TOLERANCE)) and (lower_wick / c_rng >= MIN_REJECTION_WICK_RATIO)
         return swept_prev_low or rejected_ema
     else:
         swept_prev_high = c_hi > p_hi and c_cl < p_hi
         upper_wick = max(0.0, c_hi - max(c_op, c_cl))
-        rejected_ema = (c_hi >= ema21 * 0.997) and (upper_wick / c_rng >= MIN_REJECTION_WICK_RATIO)
+        rejected_ema = (c_hi >= ema21 * (1.0 - PULLBACK_TOLERANCE)) and (upper_wick / c_rng >= MIN_REJECTION_WICK_RATIO)
         return swept_prev_high or rejected_ema
 
 
@@ -550,11 +550,11 @@ def check_symbol(symbol: str, bot_state: dict) -> Tuple[Optional[dict], Optional
     candle_range = max(high_p - low_p, 1e-12)
     body_ratio = abs(close_p - open_p) / candle_range
 
-    # 1. Trend & Pullback
+    # 1. Trend & Pullback (balanced tolerance so sharp moves aren't missed)
     side = None
-    if ema50 > ema200 and low_p <= ema21 <= high_p * 1.003:
+    if ema50 > ema200 and low_p <= ema21 * (1.0 + PULLBACK_TOLERANCE) and high_p >= ema21 * (1.0 - PULLBACK_TOLERANCE):
         side = "LONG"
-    elif ema50 < ema200 and high_p >= ema21 >= low_p * 0.997:
+    elif ema50 < ema200 and high_p >= ema21 * (1.0 - PULLBACK_TOLERANCE) and low_p <= ema21 * (1.0 + PULLBACK_TOLERANCE):
         side = "SHORT"
     else:
         return None, "no_trend_or_pullback"
@@ -565,7 +565,7 @@ def check_symbol(symbol: str, bot_state: dict) -> Tuple[Optional[dict], Optional
         if h1_trend != side:
             return None, "h1_trend_mismatch"
 
-    # 3. Signal cooldown + 1h soft guard after consecutive SLs (no hard SL_COOLDOWN_SEC)
+    # 3. Signal cooldown + 1h wait after 1+ SL on same symbol+side
     now_ts = int(time.time())
     cd_key = f"{symbol}:{side}"
     sig_cooldowns = bot_state.get("signal_cooldowns", {}) if isinstance(bot_state.get("signal_cooldowns"), dict) else {}
@@ -575,24 +575,24 @@ def check_symbol(symbol: str, bot_state: dict) -> Tuple[Optional[dict], Optional
 
     streaks = bot_state.get("sl_streaks", {}) if isinstance(bot_state.get("sl_streaks"), dict) else {}
     st = streaks.get(cd_key, {}) if isinstance(streaks.get(cd_key), dict) else {}
-    if int(st.get("count", 0) or 0) >= 2:
+    if int(st.get("count", 0) or 0) >= 1 and SINGLE_SL_WAIT_SEC > 0:
         last_sl_ts = int(st.get("last_sl_ts", 0) or 0)
-        if now_ts - last_sl_ts < CONSECUTIVE_SL_SOFT_GUARD_SEC:
-            return None, "soft_sl_streak_guard"
+        if now_ts - last_sl_ts < SINGLE_SL_WAIT_SEC:
+            return None, "sl_1h_wait"
 
     # 4. Candle confirmation + previous candle break + RSI
     if side == "LONG":
-        if not (close_p > open_p and close_p > float(p["high"]) and close_p > ema21):
+        if not (close_p > open_p and close_p > float(p["high"]) and close_p > ema21 * (1.0 - PULLBACK_TOLERANCE)):
             return None, "no_confirmation_skip"
         if not (RSI_LONG_MIN <= rsi_val <= RSI_LONG_MAX):
             return None, "rsi_filter"
     else:
-        if not (close_p < open_p and close_p < float(p["low"]) and close_p < ema21):
+        if not (close_p < open_p and close_p < float(p["low"]) and close_p < ema21 * (1.0 + PULLBACK_TOLERANCE)):
             return None, "no_confirmation_skip"
         if not (RSI_SHORT_MIN <= rsi_val <= RSI_SHORT_MAX):
             return None, "rsi_filter"
 
-    # 5. Anti-trap sweep/rejection confirmation
+    # 5. Optional sweep/rejection block
     if REQUIRE_SWEEP_OR_REJECTION and not has_sweep_or_rejection(side, c, p, ema21):
         return None, "no_sweep_or_rejection"
 
@@ -600,7 +600,7 @@ def check_symbol(symbol: str, bot_state: dict) -> Tuple[Optional[dict], Optional
     if body_ratio < MIN_BODY_RATIO or vol_ratio < VOL_RATIO_MIN:
         return None, "weak_candle_or_volume"
 
-    # 7. Funding / Squeeze Guard
+    # 7. Extreme Funding / Squeeze Guard
     funding = fetch_funding_rate(symbol)
     if USE_FUNDING_GUARD and funding is not None:
         if side == "LONG" and funding > MAX_FUNDING_LONG_PCT:
@@ -662,7 +662,7 @@ def format_signal_msg(sig: dict) -> str:
         f"TP2 ({TP2_R}R): {fmt_price(sig['tp2'])}\n\n"
         f"Volume Ratio (15M): x{sig['vol_ratio']:.2f} | RSI (14): {sig['rsi']:.1f}\n"
         f"Funding Rate: {fund_txt}\n"
-        f"Setup: 15M EMA21 Pullback + Sweep/Rejection + Funding Guard + 1H Align\n\n"
+        f"Setup: 15M EMA21 Pullback + Extreme Funding Guard + 1H Align\n\n"
         f"Risk Note: TP1 par partial profit + break-even SL aur position size strictly manage karein."
     )
 
@@ -676,7 +676,7 @@ def summarize_history(history: list) -> str:
 
 
 def main():
-    logger.info(f"Running Simple Trend Pullback Bot {VERSION} (Anti-Trap, SL/BE/TP2 Alerts)")
+    logger.info(f"Running Simple Trend Pullback Bot {VERSION} (Balanced Anti-Trap, SL/BE/TP2 Alerts)")
 
     bot_state = load_json(BOT_STATE_FILE, {})
     active_trades = load_json(ACTIVE_TRADES_FILE, {})

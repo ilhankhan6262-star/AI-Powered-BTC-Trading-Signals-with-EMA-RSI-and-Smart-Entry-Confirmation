@@ -11,9 +11,9 @@ import pandas as pd
 import numpy as np
 
 # =========================
-# CONFIG (v8.5 BALANCED - NO SL COOLDOWN)
+# CONFIG (v8.6 ANTI-TRAP - SL/BE/TP2 ALERTS)
 # =========================
-VERSION = "v8.5"
+VERSION = "v8.6"
 LOG_LEVEL = logging.INFO
 
 TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN", "").strip()
@@ -48,21 +48,31 @@ MIN_QUOTE_VOLUME = 10_000_000  # 10M USDT 24h quote volume
 CANDLE_LIMIT_15M = 260
 CANDLE_LIMIT_1H = 240
 
-# Strategy parameters (Balanced: Fewer SLs, good pullback entries)
+# Strategy parameters (Tighter anti-trap pullback)
 USE_1H_TREND_FILTER = True
 EMA_FAST = 21
 EMA_MID = 50
 EMA_SLOW = 200
 
 RSI_PERIOD = 14
-RSI_SHORT_MAX = 48.0   # Avoid choppy >48 shorts
-RSI_SHORT_MIN = 28.0   # Avoid chasing oversold bottoms
-RSI_LONG_MIN = 52.0    # Avoid choppy <52 longs
-RSI_LONG_MAX = 72.0    # Avoid chasing overbought tops
+RSI_SHORT_MAX = 45.0   # Tightened from 48 to reduce chop
+RSI_SHORT_MIN = 28.0
+RSI_LONG_MIN = 55.0    # Tightened from 52 to reduce chop
+RSI_LONG_MAX = 72.0
 
 VOL_MA_PERIOD = 20
-VOL_RATIO_MIN = 1.15
-MIN_BODY_RATIO = 0.45
+VOL_RATIO_MIN = 1.40   # Within 1.35-1.50 anti-trap band
+MIN_BODY_RATIO = 0.48
+
+# Funding / Squeeze Guard (in percent, e.g., 0.08 = +0.08%)
+USE_FUNDING_GUARD = True
+MAX_FUNDING_LONG_PCT = 0.08
+MIN_FUNDING_SHORT_PCT = -0.08
+
+# Anti-trap wick / sweep confirmation
+REQUIRE_SWEEP_OR_REJECTION = True
+MIN_REJECTION_WICK_RATIO = 0.15
+SL_BUFFER_ATR = 0.20
 
 # Risk Management
 ATR_PERIOD = 14
@@ -71,9 +81,11 @@ TP1_R = 1.2
 TP2_R = 2.0
 SWING_LOOKBACK = 6
 
-# Cooldowns
-SIGNAL_COOLDOWN_SEC = 2 * 3600      # 2h per symbol+side after signal
-ASTRO_COOLDOWN_SEC = 24 * 3600      # 24h guard for astro watch
+# Cooldowns & Soft Re-Entry Guard
+SIGNAL_COOLDOWN_SEC = 2 * 3600          # 2h per symbol+side after signal
+SL_COOLDOWN_SEC = 0                     # No hard 6h post-SL block
+CONSECUTIVE_SL_SOFT_GUARD_SEC = 3600    # 1h soft break after 2+ consecutive SLs same side
+ASTRO_COOLDOWN_SEC = 24 * 3600          # 24h guard for astro watch
 
 # =========================
 # LOGGING
@@ -124,6 +136,29 @@ def send_telegram(text: str) -> bool:
     except Exception as e:
         logger.error(f"Telegram exception: {e}")
         return False
+
+
+def fmt_price(p: float) -> str:
+    if p >= 1000:
+        return f"{p:,.2f}"
+    if p >= 1:
+        return f"{p:,.4f}"
+    return f"{p:.5f}"
+
+
+def format_close_msg(tr: dict, result: str, exit_price: float) -> str:
+    if result == "SL":
+        icon = "🛑 SL HIT"
+    elif result == "BE":
+        icon = "⚖️ BE HIT"
+    else:
+        icon = "🏆 TP2 HIT"
+    return (
+        f"{icon} | {tr['symbol']} ({tr['side']}) | {VERSION}\n\n"
+        f"Entry: {fmt_price(float(tr['entry']))}\n"
+        f"Exit / Level: {fmt_price(exit_price)}\n"
+        f"TP1 Hit Before: {'Yes' if tr.get('tp1_hit') else 'No'}"
+    )
 
 
 # =========================
@@ -268,6 +303,28 @@ def enrich(df: pd.DataFrame) -> pd.DataFrame:
 # =========================
 # ACTIVE TRADE TRACKING
 # =========================
+def record_close_streak(bot_state: dict, symbol: str, side: str, result: str, now_ts: int) -> None:
+    streaks = bot_state.get("sl_streaks")
+    if not isinstance(streaks, dict):
+        streaks = {}
+        bot_state["sl_streaks"] = streaks
+
+    key = f"{symbol}:{side}"
+    entry = streaks.get(key)
+    if not isinstance(entry, dict):
+        entry = {"count": 0, "last_sl_ts": 0}
+
+    if result == "SL":
+        entry["count"] = int(entry.get("count", 0) or 0) + 1
+        entry["last_sl_ts"] = now_ts
+    else:
+        # TP2 or BE resets consecutive SL streak
+        entry["count"] = 0
+        entry["last_sl_ts"] = 0
+
+    streaks[key] = entry
+
+
 def update_active_trades(
     active: dict, history: list, bot_state: dict
 ) -> Tuple[dict, list, dict]:
@@ -312,7 +369,6 @@ def update_active_trades(
             df = fetch_candles(symbol, "15m", 30)
             if df.empty:
                 continue
-            # Check closed candles after entry
             candles = df.iloc[:-1]
             for _, row in candles.iterrows():
                 c_ts = int(row["ts"] // 1000) if row["ts"] > 10**12 else int(row["ts"])
@@ -326,39 +382,51 @@ def update_active_trades(
                         result = "BE" if tp1_hit else "SL"
                         tr["status"] = result
                         tr["closed_ts"] = now_ts
+                        tr["exit_price"] = sl
                         history.append(tr)
+                        record_close_streak(bot_state, symbol, side, result, now_ts)
+                        send_telegram(format_close_msg(tr, result, sl))
                         to_remove.append(key)
                         break
                     if hi >= tp2:
                         tr["status"] = "TP2"
                         tr["closed_ts"] = now_ts
+                        tr["exit_price"] = tp2
                         history.append(tr)
+                        record_close_streak(bot_state, symbol, side, "TP2", now_ts)
+                        send_telegram(format_close_msg(tr, "TP2", tp2))
                         to_remove.append(key)
                         break
                     if not tp1_hit and hi >= tp1:
                         tp1_hit = True
                         tr["tp1_hit"] = True
                         sl = entry
-                        tr["sl"] = entry  # Move SL to BE
+                        tr["sl"] = entry  # Silent move SL to BE (no TP1 alert)
                 else:  # SHORT
                     if hi >= sl:
                         result = "BE" if tp1_hit else "SL"
                         tr["status"] = result
                         tr["closed_ts"] = now_ts
+                        tr["exit_price"] = sl
                         history.append(tr)
+                        record_close_streak(bot_state, symbol, side, result, now_ts)
+                        send_telegram(format_close_msg(tr, result, sl))
                         to_remove.append(key)
                         break
                     if lo <= tp2:
                         tr["status"] = "TP2"
                         tr["closed_ts"] = now_ts
+                        tr["exit_price"] = tp2
                         history.append(tr)
+                        record_close_streak(bot_state, symbol, side, "TP2", now_ts)
+                        send_telegram(format_close_msg(tr, "TP2", tp2))
                         to_remove.append(key)
                         break
                     if not tp1_hit and lo <= tp1:
                         tp1_hit = True
                         tr["tp1_hit"] = True
                         sl = entry
-                        tr["sl"] = entry  # Move SL to BE
+                        tr["sl"] = entry  # Silent move SL to BE (no TP1 alert)
         except Exception as e:
             logger.warning(f"Trade track error for {symbol}: {e}")
 
@@ -372,7 +440,6 @@ def update_active_trades(
 # ASTRO WATCH (7D + 15D + OUTLOOK)
 # =========================
 def compute_astro_watch_windows(dt: datetime) -> dict:
-    # Reference New Moon: 2025-01-29 12:36 UTC
     ref = datetime(2025, 1, 29, 12, 36, tzinfo=timezone.utc)
     synodic = 29.530588853
     days_since_new = ((dt - ref).total_seconds() / 86400.0) % synodic
@@ -427,14 +494,14 @@ def run_astro_watch_check() -> int:
 
 
 # =========================
-# SIGNAL LOGIC (v8.5)
+# SIGNAL LOGIC (v8.6)
 # =========================
 def get_1h_trend(symbol: str) -> Optional[str]:
     df1h = fetch_candles(symbol, "1H", CANDLE_LIMIT_1H)
     if df1h.empty or len(df1h) < 210:
         return None
     df1h = enrich(df1h)
-    c = df1h.iloc[-2]  # last closed 1H candle
+    c = df1h.iloc[-2]
     if c["ema50"] > c["ema200"] and c["close"] >= c["ema50"]:
         return "LONG"
     if c["ema50"] < c["ema200"] and c["close"] <= c["ema50"]:
@@ -442,12 +509,21 @@ def get_1h_trend(symbol: str) -> Optional[str]:
     return None
 
 
-def fmt_price(p: float) -> str:
-    if p >= 1000:
-        return f"{p:,.2f}"
-    if p >= 1:
-        return f"{p:,.4f}"
-    return f"{p:.5f}"
+def has_sweep_or_rejection(side: str, c: pd.Series, p: pd.Series, ema21: float) -> bool:
+    c_hi, c_lo, c_op, c_cl = float(c["high"]), float(c["low"]), float(c["open"]), float(c["close"])
+    p_hi, p_lo = float(p["high"]), float(p["low"])
+    c_rng = max(c_hi - c_lo, 1e-12)
+
+    if side == "LONG":
+        swept_prev_low = c_lo < p_lo and c_cl > p_lo
+        lower_wick = max(0.0, min(c_op, c_cl) - c_lo)
+        rejected_ema = (c_lo <= ema21 * 1.003) and (lower_wick / c_rng >= MIN_REJECTION_WICK_RATIO)
+        return swept_prev_low or rejected_ema
+    else:
+        swept_prev_high = c_hi > p_hi and c_cl < p_hi
+        upper_wick = max(0.0, c_hi - max(c_op, c_cl))
+        rejected_ema = (c_hi >= ema21 * 0.997) and (upper_wick / c_rng >= MIN_REJECTION_WICK_RATIO)
+        return swept_prev_high or rejected_ema
 
 
 def check_symbol(symbol: str, bot_state: dict) -> Tuple[Optional[dict], Optional[str]]:
@@ -483,22 +559,28 @@ def check_symbol(symbol: str, bot_state: dict) -> Tuple[Optional[dict], Optional
     else:
         return None, "no_trend_or_pullback"
 
-    # 2. 1H Trend Alignment (prevents counter-trend SL clusters)
+    # 2. 1H Trend Alignment
     if USE_1H_TREND_FILTER:
         h1_trend = get_1h_trend(symbol)
         if h1_trend != side:
             return None, "h1_trend_mismatch"
 
-    # 3. Signal cooldown only (post-SL cooldown removed)
+    # 3. Signal cooldown + 1h soft guard after consecutive SLs (no hard SL_COOLDOWN_SEC)
     now_ts = int(time.time())
     cd_key = f"{symbol}:{side}"
     sig_cooldowns = bot_state.get("signal_cooldowns", {}) if isinstance(bot_state.get("signal_cooldowns"), dict) else {}
-
     last_sig_ts = int(sig_cooldowns.get(cd_key, 0) or 0)
     if now_ts - last_sig_ts < SIGNAL_COOLDOWN_SEC:
         return None, "signal_cooldown"
 
-    # 4. Candle confirmation + previous candle break
+    streaks = bot_state.get("sl_streaks", {}) if isinstance(bot_state.get("sl_streaks"), dict) else {}
+    st = streaks.get(cd_key, {}) if isinstance(streaks.get(cd_key), dict) else {}
+    if int(st.get("count", 0) or 0) >= 2:
+        last_sl_ts = int(st.get("last_sl_ts", 0) or 0)
+        if now_ts - last_sl_ts < CONSECUTIVE_SL_SOFT_GUARD_SEC:
+            return None, "soft_sl_streak_guard"
+
+    # 4. Candle confirmation + previous candle break + RSI
     if side == "LONG":
         if not (close_p > open_p and close_p > float(p["high"]) and close_p > ema21):
             return None, "no_confirmation_skip"
@@ -510,15 +592,28 @@ def check_symbol(symbol: str, bot_state: dict) -> Tuple[Optional[dict], Optional
         if not (RSI_SHORT_MIN <= rsi_val <= RSI_SHORT_MAX):
             return None, "rsi_filter"
 
-    # 5. Body & Volume quality
+    # 5. Anti-trap sweep/rejection confirmation
+    if REQUIRE_SWEEP_OR_REJECTION and not has_sweep_or_rejection(side, c, p, ema21):
+        return None, "no_sweep_or_rejection"
+
+    # 6. Body & Volume quality
     if body_ratio < MIN_BODY_RATIO or vol_ratio < VOL_RATIO_MIN:
         return None, "weak_candle_or_volume"
 
-    # 6. Structure-aware SL & TP
+    # 7. Funding / Squeeze Guard
+    funding = fetch_funding_rate(symbol)
+    if USE_FUNDING_GUARD and funding is not None:
+        if side == "LONG" and funding > MAX_FUNDING_LONG_PCT:
+            return None, "funding_squeeze_guard"
+        if side == "SHORT" and funding < MIN_FUNDING_SHORT_PCT:
+            return None, "funding_squeeze_guard"
+
+    # 8. Structure-aware SL & TP with ATR buffer
+    buffer_dist = SL_BUFFER_ATR * atr_val
     if side == "LONG":
         swing_low = float(swing["low"].min())
         sl_atr = close_p - (SL_ATR_MULT * atr_val)
-        sl = min(sl_atr, swing_low)
+        sl = min(sl_atr, swing_low) - buffer_dist
         risk = close_p - sl
         if risk <= 0:
             return None, "invalid_risk"
@@ -527,14 +622,13 @@ def check_symbol(symbol: str, bot_state: dict) -> Tuple[Optional[dict], Optional
     else:
         swing_high = float(swing["high"].max())
         sl_atr = close_p + (SL_ATR_MULT * atr_val)
-        sl = max(sl_atr, swing_high)
+        sl = max(sl_atr, swing_high) + buffer_dist
         risk = sl - close_p
         if risk <= 0:
             return None, "invalid_risk"
         tp1 = close_p - risk * TP1_R
         tp2 = close_p - risk * TP2_R
 
-    funding = fetch_funding_rate(symbol)
     return {
         "symbol": symbol,
         "side": side,
@@ -568,7 +662,7 @@ def format_signal_msg(sig: dict) -> str:
         f"TP2 ({TP2_R}R): {fmt_price(sig['tp2'])}\n\n"
         f"Volume Ratio (15M): x{sig['vol_ratio']:.2f} | RSI (14): {sig['rsi']:.1f}\n"
         f"Funding Rate: {fund_txt}\n"
-        f"Setup: 15M Pullback to EMA21 ({fmt_price(sig['ema21'])}) + prev candle break + 1H align\n\n"
+        f"Setup: 15M EMA21 Pullback + Sweep/Rejection + Funding Guard + 1H Align\n\n"
         f"Risk Note: TP1 par partial profit + break-even SL aur position size strictly manage karein."
     )
 
@@ -582,7 +676,7 @@ def summarize_history(history: list) -> str:
 
 
 def main():
-    logger.info(f"Running Simple Trend Pullback Bot {VERSION} (15M Close + 1H Align, No SL Cooldown)")
+    logger.info(f"Running Simple Trend Pullback Bot {VERSION} (Anti-Trap, SL/BE/TP2 Alerts)")
 
     bot_state = load_json(BOT_STATE_FILE, {})
     active_trades = load_json(ACTIVE_TRADES_FILE, {})
@@ -595,7 +689,7 @@ def main():
     if not isinstance(trade_history, list):
         trade_history = []
 
-    # 1. Update open trades first (tracks TP/SL/BE)
+    # 1. Update open trades first (SL/BE/TP2 alerts only)
     active_trades, trade_history, bot_state = update_active_trades(
         active_trades, trade_history, bot_state
     )

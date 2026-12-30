@@ -275,6 +275,10 @@
     "XRPUSDT:SHORT": {
       "count": 1,
       "last_sl_ts": 1798608646
+    },
+    "BTCUSDT:LONG": {
+      "count": 0,
+      "last_sl_ts": 0
     }
   }
 }

@@ -29,5 +29,21 @@
     "init_sl": 0.1575068486906867,
     "hit": 0,
     "last_checked_ts": 1798522200000
+  },
+  "BTCUSDT:1798666250": {
+    "symbol": "BTCUSDT",
+    "side": "LONG",
+    "entry": 48692.9,
+    "sl": 48176.61877848316,
+    "tp1": 49312.43746582021,
+    "tp2": 49725.46244303368,
+    "ema21": 48470.32915654485,
+    "rsi": 58.018033492544006,
+    "vol_ratio": 2.151845833559891,
+    "funding": -0.0017,
+    "opened_ts": 1798666250,
+    "engine": "SIMPLE_PULLBACK",
+    "status": "OPEN",
+    "tp1_hit": false
   }
 }

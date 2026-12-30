@@ -269,6 +269,10 @@
     "ETHUSDT:SHORT": {
       "count": 1,
       "last_sl_ts": 1798607739
+    },
+    "XRPUSDT:SHORT": {
+      "count": 1,
+      "last_sl_ts": 1798608646
     }
   }
 }

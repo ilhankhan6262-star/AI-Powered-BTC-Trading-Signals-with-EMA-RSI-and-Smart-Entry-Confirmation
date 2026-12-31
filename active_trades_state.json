@@ -34,7 +34,7 @@
     "symbol": "ETHUSDT",
     "side": "LONG",
     "entry": 1575.17,
-    "sl": 1554.3314897246248,
+    "sl": 1575.17,
     "tp1": 1600.1762123304504,
     "tp2": 1616.8470205507506,
     "ema21": 1564.6578654726297,
@@ -44,7 +44,7 @@
     "opened_ts": 1798667138,
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
-    "tp1_hit": false
+    "tp1_hit": true
   },
   "XAUUSDT:1798672537": {
     "symbol": "XAUUSDT",

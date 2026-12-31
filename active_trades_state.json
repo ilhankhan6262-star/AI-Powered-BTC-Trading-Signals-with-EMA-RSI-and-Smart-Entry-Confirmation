@@ -61,5 +61,37 @@
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
     "tp1_hit": false
+  },
+  "SOLUSDT:1798717542": {
+    "symbol": "SOLUSDT",
+    "side": "LONG",
+    "entry": 61.315,
+    "sl": 60.5186855255119,
+    "tp1": 62.27057736938572,
+    "tp2": 62.907628948976196,
+    "ema21": 60.90634746552564,
+    "rsi": 59.79088542166816,
+    "vol_ratio": 1.2979884278057823,
+    "funding": 0.0072,
+    "opened_ts": 1798717542,
+    "engine": "SIMPLE_PULLBACK",
+    "status": "OPEN",
+    "tp1_hit": false
+  },
+  "ADAUSDT:1798717543": {
+    "symbol": "ADAUSDT",
+    "side": "LONG",
+    "entry": 0.1296,
+    "sl": 0.12810275392930115,
+    "tp1": 0.1313966952848386,
+    "tp2": 0.13259449214139768,
+    "ema21": 0.12914452252427022,
+    "rsi": 54.945163712857514,
+    "vol_ratio": 1.2625057304257195,
+    "funding": 0.01,
+    "opened_ts": 1798717543,
+    "engine": "SIMPLE_PULLBACK",
+    "status": "OPEN",
+    "tp1_hit": false
   }
 }

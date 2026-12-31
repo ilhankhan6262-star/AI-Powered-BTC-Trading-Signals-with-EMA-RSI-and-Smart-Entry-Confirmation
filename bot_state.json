@@ -283,6 +283,10 @@
     "ETHUSDT:LONG": {
       "count": 0,
       "last_sl_ts": 0
+    },
+    "XAUUSDT:SHORT": {
+      "count": 0,
+      "last_sl_ts": 0
     }
   }
 }

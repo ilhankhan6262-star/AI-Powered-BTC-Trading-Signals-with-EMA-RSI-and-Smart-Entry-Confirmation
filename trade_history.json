@@ -1258,5 +1258,23 @@
     "tp1_hit": false,
     "closed_ts": 1798705848,
     "exit_price": 60.71533532827305
+  },
+  {
+    "symbol": "BTCUSDT",
+    "side": "LONG",
+    "entry": 51284.9,
+    "sl": 50791.856466418176,
+    "tp1": 51876.552240298195,
+    "tp2": 52270.98706716365,
+    "ema21": 51015.89258158013,
+    "rsi": 60.3337352049205,
+    "vol_ratio": 1.2900988004116727,
+    "funding": 0.0063,
+    "opened_ts": 1798703143,
+    "engine": "SIMPLE_PULLBACK",
+    "status": "SL",
+    "tp1_hit": false,
+    "closed_ts": 1798709447,
+    "exit_price": 50791.856466418176
   }
 ]

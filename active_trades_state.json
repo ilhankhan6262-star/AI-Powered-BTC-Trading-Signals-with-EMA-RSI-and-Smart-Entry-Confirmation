@@ -45,5 +45,21 @@
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
     "tp1_hit": false
+  },
+  "ZECUSDT:1798678850": {
+    "symbol": "ZECUSDT",
+    "side": "LONG",
+    "entry": 1002.72,
+    "sl": 962.5677392472932,
+    "tp1": 1050.9027129032484,
+    "tp2": 1083.0245215054138,
+    "ema21": 970.5703605819988,
+    "rsi": 70.22807971035941,
+    "vol_ratio": 3.803563746550163,
+    "funding": 0.01,
+    "opened_ts": 1798678850,
+    "engine": "SIMPLE_PULLBACK",
+    "status": "OPEN",
+    "tp1_hit": false
   }
 }

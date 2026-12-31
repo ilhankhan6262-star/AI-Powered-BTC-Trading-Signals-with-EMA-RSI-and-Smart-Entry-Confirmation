@@ -279,6 +279,10 @@
     "BTCUSDT:LONG": {
       "count": 0,
       "last_sl_ts": 0
+    },
+    "ETHUSDT:LONG": {
+      "count": 0,
+      "last_sl_ts": 0
     }
   }
 }

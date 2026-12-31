@@ -1366,5 +1366,23 @@
     "tp1_hit": false,
     "closed_ts": 1798729253,
     "exit_price": 1632.8824144777961
+  },
+  {
+    "symbol": "ZECUSDT",
+    "side": "LONG",
+    "entry": 1050.0,
+    "sl": 1018.3538022912339,
+    "tp1": 1087.9754372505192,
+    "tp2": 1113.2923954175321,
+    "ema21": 1030.6220779868645,
+    "rsi": 63.758285137305904,
+    "vol_ratio": 2.6281551052083456,
+    "funding": 0.01,
+    "opened_ts": 1798752650,
+    "engine": "SIMPLE_PULLBACK",
+    "status": "SL",
+    "tp1_hit": false,
+    "closed_ts": 1798754447,
+    "exit_price": 1018.3538022912339
   }
 ]

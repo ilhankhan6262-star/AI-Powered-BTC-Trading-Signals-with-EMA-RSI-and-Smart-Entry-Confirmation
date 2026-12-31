@@ -61,21 +61,5 @@
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
     "tp1_hit": false
-  },
-  "SOLUSDT:1798703145": {
-    "symbol": "SOLUSDT",
-    "side": "LONG",
-    "entry": 61.261,
-    "sl": 60.71533532827305,
-    "tp1": 61.915797606072346,
-    "tp2": 62.35232934345391,
-    "ema21": 61.109211170019876,
-    "rsi": 55.538112745946364,
-    "vol_ratio": 1.424530894677578,
-    "funding": 0.01,
-    "opened_ts": 1798703145,
-    "engine": "SIMPLE_PULLBACK",
-    "status": "OPEN",
-    "tp1_hit": false
   }
 }

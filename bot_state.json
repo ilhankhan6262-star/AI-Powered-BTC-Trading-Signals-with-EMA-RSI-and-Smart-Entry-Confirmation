@@ -283,20 +283,24 @@
       "last_sl_ts": 1798709447
     },
     "ETHUSDT:LONG": {
-      "count": 0,
-      "last_sl_ts": 0
+      "count": 1,
+      "last_sl_ts": 1798729253
     },
     "XAUUSDT:SHORT": {
       "count": 1,
       "last_sl_ts": 1798724735
     },
     "ZECUSDT:LONG": {
-      "count": 0,
-      "last_sl_ts": 0
+      "count": 1,
+      "last_sl_ts": 1798729253
     },
     "SOLUSDT:LONG": {
       "count": 0,
       "last_sl_ts": 0
+    },
+    "ADAUSDT:LONG": {
+      "count": 1,
+      "last_sl_ts": 1798729253
     }
   }
 }

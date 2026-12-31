@@ -62,22 +62,6 @@
     "status": "OPEN",
     "tp1_hit": false
   },
-  "SOLUSDT:1798717542": {
-    "symbol": "SOLUSDT",
-    "side": "LONG",
-    "entry": 61.315,
-    "sl": 61.315,
-    "tp1": 62.27057736938572,
-    "tp2": 62.907628948976196,
-    "ema21": 60.90634746552564,
-    "rsi": 59.79088542166816,
-    "vol_ratio": 1.2979884278057823,
-    "funding": 0.0072,
-    "opened_ts": 1798717542,
-    "engine": "SIMPLE_PULLBACK",
-    "status": "OPEN",
-    "tp1_hit": true
-  },
   "ADAUSDT:1798717543": {
     "symbol": "ADAUSDT",
     "side": "LONG",

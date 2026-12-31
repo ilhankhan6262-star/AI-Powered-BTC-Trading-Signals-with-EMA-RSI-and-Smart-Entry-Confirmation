@@ -45,5 +45,37 @@
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
     "tp1_hit": false
+  },
+  "BTCUSDT:1798703143": {
+    "symbol": "BTCUSDT",
+    "side": "LONG",
+    "entry": 51284.9,
+    "sl": 50791.856466418176,
+    "tp1": 51876.552240298195,
+    "tp2": 52270.98706716365,
+    "ema21": 51015.89258158013,
+    "rsi": 60.3337352049205,
+    "vol_ratio": 1.2900988004116727,
+    "funding": 0.0063,
+    "opened_ts": 1798703143,
+    "engine": "SIMPLE_PULLBACK",
+    "status": "OPEN",
+    "tp1_hit": false
+  },
+  "SOLUSDT:1798703145": {
+    "symbol": "SOLUSDT",
+    "side": "LONG",
+    "entry": 61.261,
+    "sl": 60.71533532827305,
+    "tp1": 61.915797606072346,
+    "tp2": 62.35232934345391,
+    "ema21": 61.109211170019876,
+    "rsi": 55.538112745946364,
+    "vol_ratio": 1.424530894677578,
+    "funding": 0.01,
+    "opened_ts": 1798703145,
+    "engine": "SIMPLE_PULLBACK",
+    "status": "OPEN",
+    "tp1_hit": false
   }
 }

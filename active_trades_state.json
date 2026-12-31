@@ -34,7 +34,7 @@
     "symbol": "ZECUSDT",
     "side": "LONG",
     "entry": 1002.72,
-    "sl": 962.5677392472932,
+    "sl": 1002.72,
     "tp1": 1050.9027129032484,
     "tp2": 1083.0245215054138,
     "ema21": 970.5703605819988,
@@ -44,7 +44,7 @@
     "opened_ts": 1798678850,
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
-    "tp1_hit": false
+    "tp1_hit": true
   },
   "ZECUSDT:1798693255": {
     "symbol": "ZECUSDT",

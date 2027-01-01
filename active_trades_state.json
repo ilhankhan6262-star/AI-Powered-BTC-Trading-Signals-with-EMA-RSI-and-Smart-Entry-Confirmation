@@ -126,5 +126,37 @@
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
     "tp1_hit": false
+  },
+  "ETHUSDT:1798785051": {
+    "symbol": "ETHUSDT",
+    "side": "LONG",
+    "entry": 1600.32,
+    "sl": 1587.0073136313363,
+    "tp1": 1616.2952236423964,
+    "tp2": 1626.9453727373273,
+    "ema21": 1593.368113929869,
+    "rsi": 61.90289593892782,
+    "vol_ratio": 2.440591135408901,
+    "funding": 0.0014,
+    "opened_ts": 1798785051,
+    "engine": "SIMPLE_PULLBACK",
+    "status": "OPEN",
+    "tp1_hit": false
+  },
+  "ZECUSDT:1798785052": {
+    "symbol": "ZECUSDT",
+    "side": "LONG",
+    "entry": 1017.68,
+    "sl": 1004.9392526875653,
+    "tp1": 1032.9688967749216,
+    "tp2": 1043.1614946248692,
+    "ema21": 1008.4901211680431,
+    "rsi": 60.63341189114839,
+    "vol_ratio": 2.614226912180919,
+    "funding": 0.01,
+    "opened_ts": 1798785052,
+    "engine": "SIMPLE_PULLBACK",
+    "status": "OPEN",
+    "tp1_hit": false
   }
 }

@@ -261,7 +261,7 @@
     "ETHUSDT:SHORT": 1798603257,
     "SOLUSDT:SHORT": 1798668053,
     "BTCUSDT:LONG": 1798755337,
-    "ETHUSDT:LONG": 1798785051,
+    "ETHUSDT:LONG": 1798794934,
     "SOLUSDT:LONG": 1798717542,
     "ADAUSDT:LONG": 1798717545,
     "SUIUSDT:SHORT": 1798768854
@@ -276,8 +276,8 @@
       "last_sl_ts": 1798607739
     },
     "XRPUSDT:SHORT": {
-      "count": 3,
-      "last_sl_ts": 1798785932
+      "count": 4,
+      "last_sl_ts": 1798794930
     },
     "BTCUSDT:LONG": {
       "count": 2,

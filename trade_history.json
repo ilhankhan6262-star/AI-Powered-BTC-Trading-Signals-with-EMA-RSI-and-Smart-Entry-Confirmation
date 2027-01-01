@@ -1510,5 +1510,41 @@
     "tp1_hit": false,
     "closed_ts": 1798796732,
     "exit_price": 0.5557388816090427
+  },
+  {
+    "symbol": "DOGEUSDT",
+    "side": "SHORT",
+    "entry": 0.04612,
+    "sl": 0.04656051868780078,
+    "tp1": 0.04559137757463907,
+    "tp2": 0.04523896262439845,
+    "ema21": 0.046227144155958556,
+    "rsi": 43.666104897112426,
+    "vol_ratio": 2.406944944622382,
+    "funding": 0.01,
+    "opened_ts": 1798758958,
+    "engine": "SIMPLE_PULLBACK",
+    "status": "SL",
+    "tp1_hit": false,
+    "closed_ts": 1798797643,
+    "exit_price": 0.04656051868780078
+  },
+  {
+    "symbol": "SUIUSDT",
+    "side": "SHORT",
+    "entry": 0.5489,
+    "sl": 0.5573094202292961,
+    "tp1": 0.5388086957248448,
+    "tp2": 0.532081159541408,
+    "ema21": 0.5508071666282532,
+    "rsi": 45.52119571859856,
+    "vol_ratio": 1.6082326098694544,
+    "funding": 0.0025,
+    "opened_ts": 1798758959,
+    "engine": "SIMPLE_PULLBACK",
+    "status": "SL",
+    "tp1_hit": false,
+    "closed_ts": 1798797643,
+    "exit_price": 0.5573094202292961
   }
 ]

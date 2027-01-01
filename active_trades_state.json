@@ -94,38 +94,6 @@
     "status": "OPEN",
     "tp1_hit": false
   },
-  "XRPUSDT:1798767066": {
-    "symbol": "XRPUSDT",
-    "side": "SHORT",
-    "entry": 0.7383,
-    "sl": 0.7425557166881044,
-    "tp1": 0.7331931399742746,
-    "tp2": 0.7297885666237911,
-    "ema21": 0.7403959460955293,
-    "rsi": 41.335241733818854,
-    "vol_ratio": 1.2141477150616002,
-    "funding": -0.0097,
-    "opened_ts": 1798767066,
-    "engine": "SIMPLE_PULLBACK",
-    "status": "OPEN",
-    "tp1_hit": false
-  },
-  "DOGEUSDT:1798767067": {
-    "symbol": "DOGEUSDT",
-    "side": "SHORT",
-    "entry": 0.04597,
-    "sl": 0.04627736020283379,
-    "tp1": 0.04560116775659945,
-    "tp2": 0.045355279594332415,
-    "ema21": 0.04613961870612004,
-    "rsi": 41.122132706000905,
-    "vol_ratio": 2.6985034429252694,
-    "funding": 0.01,
-    "opened_ts": 1798767067,
-    "engine": "SIMPLE_PULLBACK",
-    "status": "OPEN",
-    "tp1_hit": false
-  },
   "SUIUSDT:1798768853": {
     "symbol": "SUIUSDT",
     "side": "SHORT",

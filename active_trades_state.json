@@ -20,7 +20,7 @@
     "engine": "SIMPLE_PULLBACK",
     "side": "SHORT",
     "entry": 0.13074,
-    "sl": 0.1575068486906867,
+    "sl": 0.13074,
     "tp1": 0.09861978157117594,
     "tp2": 0.07720630261862657,
     "be_alerted": false,
@@ -28,7 +28,8 @@
     "tp1_recorded": false,
     "init_sl": 0.1575068486906867,
     "hit": 0,
-    "last_checked_ts": 1798522200000
+    "last_checked_ts": 1798522200000,
+    "tp1_hit": true
   },
   "ETHUSDT:1798755338": {
     "symbol": "ETHUSDT",

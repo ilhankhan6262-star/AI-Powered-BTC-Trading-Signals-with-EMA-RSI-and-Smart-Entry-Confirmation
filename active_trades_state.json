@@ -51,7 +51,7 @@
     "symbol": "ZECUSDT",
     "side": "LONG",
     "entry": 1017.68,
-    "sl": 1004.9392526875653,
+    "sl": 1017.68,
     "tp1": 1032.9688967749216,
     "tp2": 1043.1614946248692,
     "ema21": 1008.4901211680431,
@@ -61,7 +61,7 @@
     "opened_ts": 1798785052,
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
-    "tp1_hit": false
+    "tp1_hit": true
   },
   "ETHUSDT:1798794934": {
     "symbol": "ETHUSDT",

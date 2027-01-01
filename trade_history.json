@@ -1690,5 +1690,41 @@
     "tp1_hit": false,
     "closed_ts": 1798838131,
     "exit_price": 59.965828952974846
+  },
+  {
+    "symbol": "ETHUSDT",
+    "side": "LONG",
+    "entry": 1603.92,
+    "sl": 1581.0945305604932,
+    "tp1": 1631.3105633274083,
+    "tp2": 1649.5709388790137,
+    "ema21": 1594.1145851369777,
+    "rsi": 58.25032089478952,
+    "vol_ratio": 1.9063454455014417,
+    "funding": 0.0045000000000000005,
+    "opened_ts": 1798755338,
+    "engine": "SIMPLE_PULLBACK",
+    "status": "SL",
+    "tp1_hit": false,
+    "closed_ts": 1798839037,
+    "exit_price": 1581.0945305604932
+  },
+  {
+    "symbol": "ZECUSDT",
+    "side": "LONG",
+    "entry": 1033.19,
+    "sl": 1003.9228791316793,
+    "tp1": 1068.3105450419848,
+    "tp2": 1091.7242417366415,
+    "ema21": 1022.6903985709541,
+    "rsi": 64.78473080116405,
+    "vol_ratio": 2.5493081878635264,
+    "funding": 0.01,
+    "opened_ts": 1798820142,
+    "engine": "SIMPLE_PULLBACK",
+    "status": "SL",
+    "tp1_hit": false,
+    "closed_ts": 1798839037,
+    "exit_price": 1003.9228791316793
   }
 ]

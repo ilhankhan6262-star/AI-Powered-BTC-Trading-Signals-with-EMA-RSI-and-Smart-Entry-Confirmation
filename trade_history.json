@@ -1726,5 +1726,23 @@
     "tp1_hit": false,
     "closed_ts": 1798839037,
     "exit_price": 1003.9228791316793
+  },
+  {
+    "symbol": "XRPUSDT",
+    "side": "SHORT",
+    "entry": 0.743,
+    "sl": 0.7532931964922418,
+    "tp1": 0.7306481642093098,
+    "tp2": 0.7224136070155164,
+    "ema21": 0.7491449955397758,
+    "rsi": 34.70449224962043,
+    "vol_ratio": 3.299153744069614,
+    "funding": 0.0023,
+    "opened_ts": 1798838136,
+    "engine": "SIMPLE_PULLBACK",
+    "status": "TP2",
+    "tp1_hit": false,
+    "closed_ts": 1798843535,
+    "exit_price": 0.7224136070155164
   }
 ]

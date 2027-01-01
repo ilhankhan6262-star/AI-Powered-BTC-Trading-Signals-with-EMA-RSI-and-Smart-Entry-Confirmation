@@ -255,8 +255,8 @@
   "SIMPLE_PULLBACK:SUIUSDT:SHORT": "1798329600000",
   "signal_cooldowns": {
     "ZECUSDT:LONG": 1798752651,
-    "XRPUSDT:SHORT": 1798758957,
-    "DOGEUSDT:SHORT": 1798758958,
+    "XRPUSDT:SHORT": 1798767066,
+    "DOGEUSDT:SHORT": 1798767067,
     "XAUUSDT:SHORT": 1798719339,
     "ETHUSDT:SHORT": 1798603257,
     "SOLUSDT:SHORT": 1798668053,
@@ -280,8 +280,8 @@
       "last_sl_ts": 1798608646
     },
     "BTCUSDT:LONG": {
-      "count": 1,
-      "last_sl_ts": 1798709447
+      "count": 2,
+      "last_sl_ts": 1798767058
     },
     "ETHUSDT:LONG": {
       "count": 1,
@@ -292,8 +292,8 @@
       "last_sl_ts": 1798724735
     },
     "ZECUSDT:LONG": {
-      "count": 2,
-      "last_sl_ts": 1798754447
+      "count": 3,
+      "last_sl_ts": 1798767058
     },
     "SOLUSDT:LONG": {
       "count": 0,

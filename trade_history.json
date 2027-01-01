@@ -1384,5 +1384,41 @@
     "tp1_hit": false,
     "closed_ts": 1798754447,
     "exit_price": 1018.3538022912339
+  },
+  {
+    "symbol": "ZECUSDT",
+    "side": "LONG",
+    "entry": 1036.16,
+    "sl": 983.9766314770469,
+    "tp1": 1098.7800422275438,
+    "tp2": 1140.5267370459064,
+    "ema21": 993.1865667274723,
+    "rsi": 71.47939690383663,
+    "vol_ratio": 4.79118024177249,
+    "funding": 0.0057,
+    "opened_ts": 1798693255,
+    "engine": "SIMPLE_PULLBACK",
+    "status": "SL",
+    "tp1_hit": false,
+    "closed_ts": 1798767058,
+    "exit_price": 983.9766314770469
+  },
+  {
+    "symbol": "BTCUSDT",
+    "side": "LONG",
+    "entry": 49582.3,
+    "sl": 49113.75229783536,
+    "tp1": 50144.55724259758,
+    "tp2": 50519.39540432929,
+    "ema21": 49432.26026445865,
+    "rsi": 52.959545317008825,
+    "vol_ratio": 1.8043660184061838,
+    "funding": 0.0022,
+    "opened_ts": 1798755336,
+    "engine": "SIMPLE_PULLBACK",
+    "status": "SL",
+    "tp1_hit": false,
+    "closed_ts": 1798767058,
+    "exit_price": 49113.75229783536
   }
 ]

@@ -306,6 +306,10 @@
     "DOGEUSDT:SHORT": {
       "count": 1,
       "last_sl_ts": 1798773333
+    },
+    "SUIUSDT:SHORT": {
+      "count": 1,
+      "last_sl_ts": 1798796732
     }
   }
 }

@@ -47,22 +47,6 @@
     "status": "OPEN",
     "tp1_hit": false
   },
-  "ETHUSDT:1798794934": {
-    "symbol": "ETHUSDT",
-    "side": "LONG",
-    "entry": 1605.48,
-    "sl": 1605.48,
-    "tp1": 1617.8866027466595,
-    "tp2": 1626.1576712444325,
-    "ema21": 1598.3296962304657,
-    "rsi": 65.87629560437412,
-    "vol_ratio": 2.4823809369869414,
-    "funding": 0.0006000000000000001,
-    "opened_ts": 1798794934,
-    "engine": "SIMPLE_PULLBACK",
-    "status": "OPEN",
-    "tp1_hit": true
-  },
   "ZECUSDT:1798809339": {
     "symbol": "ZECUSDT",
     "side": "LONG",

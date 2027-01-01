@@ -47,22 +47,6 @@
     "status": "OPEN",
     "tp1_hit": false
   },
-  "XRPUSDT:1798813847": {
-    "symbol": "XRPUSDT",
-    "side": "SHORT",
-    "entry": 0.7459,
-    "sl": 0.7526892128613928,
-    "tp1": 0.7377529445663287,
-    "tp2": 0.7323215742772144,
-    "ema21": 0.7481283904126497,
-    "rsi": 44.320896771082374,
-    "vol_ratio": 1.8640040683362569,
-    "funding": 0.0021,
-    "opened_ts": 1798813847,
-    "engine": "SIMPLE_PULLBACK",
-    "status": "OPEN",
-    "tp1_hit": false
-  },
   "SOLUSDT:1798820140": {
     "symbol": "SOLUSDT",
     "side": "LONG",
@@ -91,6 +75,22 @@
     "vol_ratio": 2.5493081878635264,
     "funding": 0.01,
     "opened_ts": 1798820142,
+    "engine": "SIMPLE_PULLBACK",
+    "status": "OPEN",
+    "tp1_hit": false
+  },
+  "ETHUSDT:1798823738": {
+    "symbol": "ETHUSDT",
+    "side": "LONG",
+    "entry": 1626.14,
+    "sl": 1609.8813749782964,
+    "tp1": 1645.6503500260444,
+    "tp2": 1658.6572500434074,
+    "ema21": 1615.3944785667995,
+    "rsi": 62.5764792145848,
+    "vol_ratio": 3.0111553384687,
+    "funding": -0.0013,
+    "opened_ts": 1798823738,
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
     "tp1_hit": false

@@ -109,5 +109,21 @@
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
     "tp1_hit": false
+  },
+  "XRPUSDT:1798778737": {
+    "symbol": "XRPUSDT",
+    "side": "SHORT",
+    "entry": 0.7391,
+    "sl": 0.7436716646771756,
+    "tp1": 0.7336140023873893,
+    "tp2": 0.7299566706456487,
+    "ema21": 0.7405361299949729,
+    "rsi": 42.69281344964215,
+    "vol_ratio": 1.3815439596821404,
+    "funding": -0.0033000000000000004,
+    "opened_ts": 1798778737,
+    "engine": "SIMPLE_PULLBACK",
+    "status": "OPEN",
+    "tp1_hit": false
   }
 }

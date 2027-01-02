@@ -13,7 +13,8 @@
     "last_ts": 1798481700000,
     "tp1_recorded": true,
     "hit": 1,
-    "last_checked_ts": 1798522200000
+    "last_checked_ts": 1798522200000,
+    "tp1_hit": true
   },
   "SIMPLE_PULLBACK:POWERUSDT:SHORT:1797505200000": {
     "symbol": "POWERUSDT",

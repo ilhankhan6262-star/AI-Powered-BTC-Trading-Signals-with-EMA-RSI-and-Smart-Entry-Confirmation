@@ -47,7 +47,7 @@
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
     "tp1_hit": false,
-    "last_checked_ts": 1798905600
+    "last_checked_ts": 1798906500
   },
   "XRPUSDT:1798867843": {
     "symbol": "XRPUSDT",
@@ -64,6 +64,24 @@
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
     "tp1_hit": true,
-    "last_checked_ts": 1798905600
+    "last_checked_ts": 1798906500
+  },
+  "XAUUSDT:1798907443": {
+    "symbol": "XAUUSDT",
+    "side": "SHORT",
+    "entry": 3557.13,
+    "sl": 3566.4264442911344,
+    "tp1": 3545.9742668506387,
+    "tp2": 3538.5371114177315,
+    "level": 3562.4572166620724,
+    "rsi": 39.389425857019155,
+    "adx": 22.403959269809576,
+    "chop": 52.58666508803882,
+    "vol_ratio": 1.5518110968330472,
+    "funding": 0.0,
+    "opened_ts": 1798907443,
+    "engine": "PULLBACK",
+    "status": "OPEN",
+    "tp1_hit": false
   }
 }

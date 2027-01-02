@@ -1762,5 +1762,23 @@
     "tp1_hit": true,
     "closed_ts": 1798878641,
     "exit_price": 0.1191
+  },
+  {
+    "symbol": "DOGEUSDT",
+    "side": "SHORT",
+    "entry": 0.04359,
+    "sl": 0.04393193647400124,
+    "tp1": 0.043179676231198505,
+    "tp2": 0.04290612705199751,
+    "ema21": 0.04386576453325432,
+    "rsi": 35.23832668451524,
+    "vol_ratio": 2.3096049506686467,
+    "funding": -0.0017,
+    "opened_ts": 1798867844,
+    "engine": "SIMPLE_PULLBACK",
+    "status": "SL",
+    "tp1_hit": false,
+    "closed_ts": 1798882241,
+    "exit_price": 0.04393193647400124
   }
 ]

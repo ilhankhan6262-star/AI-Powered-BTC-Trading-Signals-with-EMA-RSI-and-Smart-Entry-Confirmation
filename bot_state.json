@@ -270,16 +270,16 @@
   },
   "sl_streaks": {
     "SOLUSDT:SHORT": {
-      "count": 2,
-      "last_sl_ts": 1798669840
+      "count": 3,
+      "last_sl_ts": 1798885842
     },
     "ETHUSDT:SHORT": {
       "count": 1,
       "last_sl_ts": 1798607739
     },
     "XRPUSDT:SHORT": {
-      "count": 0,
-      "last_sl_ts": 0
+      "count": 1,
+      "last_sl_ts": 1798885842
     },
     "BTCUSDT:LONG": {
       "count": 2,
@@ -316,6 +316,10 @@
     "ADAUSDT:SHORT": {
       "count": 0,
       "last_sl_ts": 0
+    },
+    "BTCUSDT:SHORT": {
+      "count": 1,
+      "last_sl_ts": 1798885842
     }
   }
 }

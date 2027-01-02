@@ -36,7 +36,7 @@
     "symbol": "BTCUSDT",
     "side": "SHORT",
     "entry": 46849.9,
-    "sl": 47381.454511671705,
+    "sl": 46849.9,
     "tp1": 46212.034585993955,
     "tp2": 45786.79097665659,
     "ema21": 47201.83742175273,
@@ -46,8 +46,8 @@
     "opened_ts": 1798867841,
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
-    "tp1_hit": false,
-    "last_checked_ts": 1798902000
+    "tp1_hit": true,
+    "last_checked_ts": 1798902900
   },
   "SOLUSDT:1798867842": {
     "symbol": "SOLUSDT",
@@ -64,13 +64,13 @@
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
     "tp1_hit": false,
-    "last_checked_ts": 1798902000
+    "last_checked_ts": 1798902900
   },
   "XRPUSDT:1798867843": {
     "symbol": "XRPUSDT",
     "side": "SHORT",
     "entry": 0.7177,
-    "sl": 0.7246795525537519,
+    "sl": 0.7177,
     "tp1": 0.7093245369354977,
     "tp2": 0.7037408948924961,
     "ema21": 0.7233317561871271,
@@ -80,8 +80,8 @@
     "opened_ts": 1798867843,
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
-    "tp1_hit": false,
-    "last_checked_ts": 1798902000
+    "tp1_hit": true,
+    "last_checked_ts": 1798902900
   },
   "SUIUSDT:1798872340": {
     "symbol": "SUIUSDT",
@@ -98,6 +98,24 @@
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
     "tp1_hit": true,
-    "last_checked_ts": 1798902000
+    "last_checked_ts": 1798902900
+  },
+  "DOGEUSDT:1798903848": {
+    "symbol": "DOGEUSDT",
+    "side": "SHORT",
+    "entry": 0.04296,
+    "sl": 0.04324236013178476,
+    "tp1": 0.042621167841858286,
+    "tp2": 0.04239527973643048,
+    "level": 0.04305,
+    "rsi": 25.045709683821823,
+    "adx": 25.01996124246731,
+    "chop": 35.98357419087201,
+    "vol_ratio": 9.523341924954972,
+    "funding": -0.0015,
+    "opened_ts": 1798903848,
+    "engine": "BREAKOUT",
+    "status": "OPEN",
+    "tp1_hit": false
   }
 }

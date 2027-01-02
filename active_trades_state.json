@@ -132,7 +132,7 @@
     "symbol": "ADAUSDT",
     "side": "SHORT",
     "entry": 0.1191,
-    "sl": 0.1203041253852538,
+    "sl": 0.1191,
     "tp1": 0.11765504953769544,
     "tp2": 0.1166917492294924,
     "ema21": 0.12013202466590207,
@@ -142,7 +142,7 @@
     "opened_ts": 1798873251,
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
-    "tp1_hit": false
+    "tp1_hit": true
   },
   "BTCUSDT:1798875950": {
     "symbol": "BTCUSDT",

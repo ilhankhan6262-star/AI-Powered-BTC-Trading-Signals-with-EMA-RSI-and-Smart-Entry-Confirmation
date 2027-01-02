@@ -47,7 +47,7 @@
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
     "tp1_hit": false,
-    "last_checked_ts": 1798893000
+    "last_checked_ts": 1798893900
   },
   "SOLUSDT:1798867842": {
     "symbol": "SOLUSDT",
@@ -64,7 +64,7 @@
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
     "tp1_hit": false,
-    "last_checked_ts": 1798893000
+    "last_checked_ts": 1798893900
   },
   "XRPUSDT:1798867843": {
     "symbol": "XRPUSDT",
@@ -81,7 +81,7 @@
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
     "tp1_hit": false,
-    "last_checked_ts": 1798893000
+    "last_checked_ts": 1798893900
   },
   "SUIUSDT:1798872340": {
     "symbol": "SUIUSDT",
@@ -98,6 +98,6 @@
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
     "tp1_hit": false,
-    "last_checked_ts": 1798893000
+    "last_checked_ts": 1798893900
   }
 }

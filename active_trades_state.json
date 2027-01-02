@@ -95,5 +95,21 @@
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
     "tp1_hit": false
+  },
+  "SUIUSDT:1798872340": {
+    "symbol": "SUIUSDT",
+    "side": "SHORT",
+    "entry": 0.5198,
+    "sl": 0.525998787794279,
+    "tp1": 0.5123614546468653,
+    "tp2": 0.5074024244114421,
+    "ema21": 0.5262944263381093,
+    "rsi": 29.524828312407607,
+    "vol_ratio": 1.4226308099433325,
+    "funding": -0.0177,
+    "opened_ts": 1798872340,
+    "engine": "SIMPLE_PULLBACK",
+    "status": "OPEN",
+    "tp1_hit": false
   }
 }

@@ -47,7 +47,7 @@
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
     "tp1_hit": false,
-    "last_checked_ts": 1798891200
+    "last_checked_ts": 1798892100
   },
   "SOLUSDT:1798867842": {
     "symbol": "SOLUSDT",
@@ -64,7 +64,7 @@
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
     "tp1_hit": false,
-    "last_checked_ts": 1798891200
+    "last_checked_ts": 1798892100
   },
   "XRPUSDT:1798867843": {
     "symbol": "XRPUSDT",
@@ -81,7 +81,7 @@
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
     "tp1_hit": false,
-    "last_checked_ts": 1798891200
+    "last_checked_ts": 1798892100
   },
   "SUIUSDT:1798872340": {
     "symbol": "SUIUSDT",
@@ -98,23 +98,6 @@
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
     "tp1_hit": false,
-    "last_checked_ts": 1798891200
-  },
-  "XAUUSDT:1798873248": {
-    "symbol": "XAUUSDT",
-    "side": "SHORT",
-    "entry": 3562.75,
-    "sl": 3567.935137386017,
-    "tp1": 3556.5278351367797,
-    "tp2": 3552.3797252279664,
-    "ema21": 3565.788032274151,
-    "rsi": 39.567108638934066,
-    "vol_ratio": 4.638993981460043,
-    "funding": 0.0,
-    "opened_ts": 1798873248,
-    "engine": "SIMPLE_PULLBACK",
-    "status": "OPEN",
-    "tp1_hit": false,
-    "last_checked_ts": 1798891200
+    "last_checked_ts": 1798892100
   }
 }

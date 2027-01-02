@@ -306,8 +306,8 @@
       "last_sl_ts": 1798729253
     },
     "DOGEUSDT:SHORT": {
-      "count": 3,
-      "last_sl_ts": 1798882241
+      "count": 4,
+      "last_sl_ts": 1798905645
     },
     "SUIUSDT:SHORT": {
       "count": 0,
@@ -318,8 +318,8 @@
       "last_sl_ts": 0
     },
     "BTCUSDT:SHORT": {
-      "count": 1,
-      "last_sl_ts": 1798885842
+      "count": 0,
+      "last_sl_ts": 0
     }
   }
 }

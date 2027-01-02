@@ -32,23 +32,6 @@
     "last_checked_ts": 1798522200000,
     "tp1_hit": true
   },
-  "BTCUSDT:1798867841": {
-    "symbol": "BTCUSDT",
-    "side": "SHORT",
-    "entry": 46849.9,
-    "sl": 46849.9,
-    "tp1": 46212.034585993955,
-    "tp2": 45786.79097665659,
-    "ema21": 47201.83742175273,
-    "rsi": 32.31622830045542,
-    "vol_ratio": 1.809090461210753,
-    "funding": -0.0106,
-    "opened_ts": 1798867841,
-    "engine": "SIMPLE_PULLBACK",
-    "status": "OPEN",
-    "tp1_hit": true,
-    "last_checked_ts": 1798903800
-  },
   "SOLUSDT:1798867842": {
     "symbol": "SOLUSDT",
     "side": "SHORT",
@@ -64,7 +47,7 @@
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
     "tp1_hit": false,
-    "last_checked_ts": 1798903800
+    "last_checked_ts": 1798904700
   },
   "XRPUSDT:1798867843": {
     "symbol": "XRPUSDT",
@@ -81,25 +64,7 @@
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
     "tp1_hit": true,
-    "last_checked_ts": 1798903800
-  },
-  "DOGEUSDT:1798903848": {
-    "symbol": "DOGEUSDT",
-    "side": "SHORT",
-    "entry": 0.04296,
-    "sl": 0.04324236013178476,
-    "tp1": 0.042621167841858286,
-    "tp2": 0.04239527973643048,
-    "level": 0.04305,
-    "rsi": 25.045709683821823,
-    "adx": 25.01996124246731,
-    "chop": 35.98357419087201,
-    "vol_ratio": 9.523341924954972,
-    "funding": -0.0015,
-    "opened_ts": 1798903848,
-    "engine": "BREAKOUT",
-    "status": "OPEN",
-    "tp1_hit": false
+    "last_checked_ts": 1798904700
   },
   "ADAUSDT:1798904735": {
     "symbol": "ADAUSDT",

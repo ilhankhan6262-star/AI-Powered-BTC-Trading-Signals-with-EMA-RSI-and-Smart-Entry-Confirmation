@@ -312,6 +312,10 @@
     "SUIUSDT:SHORT": {
       "count": 2,
       "last_sl_ts": 1798797643
+    },
+    "ADAUSDT:SHORT": {
+      "count": 0,
+      "last_sl_ts": 0
     }
   }
 }

@@ -128,22 +128,6 @@
     "status": "OPEN",
     "tp1_hit": false
   },
-  "ADAUSDT:1798873251": {
-    "symbol": "ADAUSDT",
-    "side": "SHORT",
-    "entry": 0.1191,
-    "sl": 0.1191,
-    "tp1": 0.11765504953769544,
-    "tp2": 0.1166917492294924,
-    "ema21": 0.12013202466590207,
-    "rsi": 34.33276121824453,
-    "vol_ratio": 1.502193616298223,
-    "funding": -0.026899999999999997,
-    "opened_ts": 1798873251,
-    "engine": "SIMPLE_PULLBACK",
-    "status": "OPEN",
-    "tp1_hit": true
-  },
   "BTCUSDT:1798875950": {
     "symbol": "BTCUSDT",
     "side": "SHORT",

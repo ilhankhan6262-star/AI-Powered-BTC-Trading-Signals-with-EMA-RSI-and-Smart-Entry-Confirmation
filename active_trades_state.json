@@ -111,5 +111,37 @@
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
     "tp1_hit": false
+  },
+  "XAUUSDT:1798873248": {
+    "symbol": "XAUUSDT",
+    "side": "SHORT",
+    "entry": 3562.75,
+    "sl": 3567.935137386017,
+    "tp1": 3556.5278351367797,
+    "tp2": 3552.3797252279664,
+    "ema21": 3565.788032274151,
+    "rsi": 39.567108638934066,
+    "vol_ratio": 4.638993981460043,
+    "funding": 0.0,
+    "opened_ts": 1798873248,
+    "engine": "SIMPLE_PULLBACK",
+    "status": "OPEN",
+    "tp1_hit": false
+  },
+  "ADAUSDT:1798873251": {
+    "symbol": "ADAUSDT",
+    "side": "SHORT",
+    "entry": 0.1191,
+    "sl": 0.1203041253852538,
+    "tp1": 0.11765504953769544,
+    "tp2": 0.1166917492294924,
+    "ema21": 0.12013202466590207,
+    "rsi": 34.33276121824453,
+    "vol_ratio": 1.502193616298223,
+    "funding": -0.026899999999999997,
+    "opened_ts": 1798873251,
+    "engine": "SIMPLE_PULLBACK",
+    "status": "OPEN",
+    "tp1_hit": false
   }
 }

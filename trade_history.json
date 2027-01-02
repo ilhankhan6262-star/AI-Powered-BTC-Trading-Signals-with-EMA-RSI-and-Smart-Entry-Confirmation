@@ -1853,5 +1853,24 @@
     "last_checked_ts": 1798892100,
     "closed_ts": 1798893041,
     "exit_price": 3567.935137386017
+  },
+  {
+    "symbol": "SUIUSDT",
+    "side": "SHORT",
+    "entry": 0.5198,
+    "sl": 0.5198,
+    "tp1": 0.5123614546468653,
+    "tp2": 0.5074024244114421,
+    "ema21": 0.5262944263381093,
+    "rsi": 29.524828312407607,
+    "vol_ratio": 1.4226308099433325,
+    "funding": -0.0177,
+    "opened_ts": 1798872340,
+    "engine": "SIMPLE_PULLBACK",
+    "status": "TP2",
+    "tp1_hit": true,
+    "last_checked_ts": 1798903800,
+    "closed_ts": 1798904731,
+    "exit_price": 0.5074024244114421
   }
 ]

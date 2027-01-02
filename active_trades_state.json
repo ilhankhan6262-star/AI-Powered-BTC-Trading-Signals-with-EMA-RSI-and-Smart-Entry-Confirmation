@@ -47,7 +47,7 @@
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
     "tp1_hit": true,
-    "last_checked_ts": 1798902900
+    "last_checked_ts": 1798903800
   },
   "SOLUSDT:1798867842": {
     "symbol": "SOLUSDT",
@@ -64,7 +64,7 @@
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
     "tp1_hit": false,
-    "last_checked_ts": 1798902900
+    "last_checked_ts": 1798903800
   },
   "XRPUSDT:1798867843": {
     "symbol": "XRPUSDT",
@@ -81,24 +81,7 @@
     "engine": "SIMPLE_PULLBACK",
     "status": "OPEN",
     "tp1_hit": true,
-    "last_checked_ts": 1798902900
-  },
-  "SUIUSDT:1798872340": {
-    "symbol": "SUIUSDT",
-    "side": "SHORT",
-    "entry": 0.5198,
-    "sl": 0.5198,
-    "tp1": 0.5123614546468653,
-    "tp2": 0.5074024244114421,
-    "ema21": 0.5262944263381093,
-    "rsi": 29.524828312407607,
-    "vol_ratio": 1.4226308099433325,
-    "funding": -0.0177,
-    "opened_ts": 1798872340,
-    "engine": "SIMPLE_PULLBACK",
-    "status": "OPEN",
-    "tp1_hit": true,
-    "last_checked_ts": 1798902900
+    "last_checked_ts": 1798903800
   },
   "DOGEUSDT:1798903848": {
     "symbol": "DOGEUSDT",
@@ -114,6 +97,42 @@
     "vol_ratio": 9.523341924954972,
     "funding": -0.0015,
     "opened_ts": 1798903848,
+    "engine": "BREAKOUT",
+    "status": "OPEN",
+    "tp1_hit": false
+  },
+  "ADAUSDT:1798904735": {
+    "symbol": "ADAUSDT",
+    "side": "SHORT",
+    "entry": 0.1159,
+    "sl": 0.11689173152376578,
+    "tp1": 0.11470992217148107,
+    "tp2": 0.11391653695246845,
+    "level": 0.1163,
+    "rsi": 28.3690295668963,
+    "adx": 34.99214760037574,
+    "chop": 42.324257787122356,
+    "vol_ratio": 2.833873975944204,
+    "funding": -0.019799999999999998,
+    "opened_ts": 1798904735,
+    "engine": "BREAKOUT",
+    "status": "OPEN",
+    "tp1_hit": false
+  },
+  "SUIUSDT:1798904737": {
+    "symbol": "SUIUSDT",
+    "side": "SHORT",
+    "entry": 0.5077,
+    "sl": 0.5120293423205046,
+    "tp1": 0.5025047892153947,
+    "tp2": 0.499041315358991,
+    "level": 0.5094,
+    "rsi": 25.424224204677603,
+    "adx": 38.0088871681644,
+    "chop": 42.27533290212144,
+    "vol_ratio": 3.5354077655441096,
+    "funding": -0.0077,
+    "opened_ts": 1798904737,
     "engine": "BREAKOUT",
     "status": "OPEN",
     "tp1_hit": false
